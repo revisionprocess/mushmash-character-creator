@@ -1,17 +1,18 @@
-# MushMash Character Creator: V2.1
+# MushMash Character Creator: V3
 
 Build, name and export your own **Shroomie** with the official MushMash artwork.
 
 * **Official library:** 5 heads, 5 bodies, 64 eyes and 41 mouths, all with their original Illustrator linework. Magic numbers and zodiac symbols are still the V1 set.
 * **Any head on any body:** all 25 combinations are assembled at one consistent scale.
 * **Live colour:** Red, Yellow, Blue and Green replace only the grey `#CBCCCE` regions.
-* **Free face placement:** drag eyes and mouths anywhere (over the cap, the body, or off the head) and size them 0.1×–8×.
+* **Free face placement:** drag eyes and mouths anywhere (over the cap, the body, or off the head) and size them 0.1×–8×, all from a command box right under the artwork.
+* **Eye spacing:** move a pair of eyes closer or farther apart without stretching them (51 of the 64 designs).
 * **Exports:** 2048 × 2048 lossless PNG on a transparent canvas (or a fixed colour via `layout.canvasColor`).
 * **Static and private:** plain HTML, CSS and JavaScript. No backend, accounts or API calls, and no runtime dependencies. Runs on GitHub Pages.
 * **Desktop-first:** built and tested for desktop browsers. Mobile work is paused (the responsive code is kept for later).
 * **Light:** eyes and mouths download only when picked, then stay cached.
 
-> Earlier versions: V1 (placeholder art) is commit `a94f599`, V2 (official art) is commit `04ce488`.
+> Earlier versions: V1 (placeholder art) is commit `a94f599`, V2 (official art) is commit `04ce488`, V2.1 is branch `v2.1`.
 
 ---
 
@@ -53,12 +54,12 @@ The project root is the site, and every path is relative, so it works from a sub
 | | |
 |---|---|
 | **Categories** | Color → Head → Body → Eyes → Mouth → Number → Zodiac, then the **Name** finishing step |
-| **Adjust** (eyes, mouth) | Move, size (buttons speed up when held, or use the size slider), rotate, flip, reset. Drag a feature anywhere on the artwork, or use arrows, `+`/`-` and `[`/`]` |
+| **Command box** (under the artwork) | Choose **Eyes** or **Mouth**, then move, size (buttons speed up when held, or the slider), rotate, flip, reset. **Eye spacing** slider for the eyes. You can also drag a feature on the artwork (the box switches to it) or use arrows, `+`/`-` and `[`/`]` |
 | **Lock** | Locked categories are kept when you Randomize |
 | **Randomize** | Draws from the full library at default positions. Never changes the name |
 | **Undo / Redo / Reset** | Everything is undoable. Reset asks first |
-| **Export** | 2048² transparent PNG named after your Shroomie |
-| **Theme** | Dark (default) / light |
+| **Export** | 2048² transparent PNG named after your Shroomie (`peep.png`; unnamed → `mushmash-character.png`). The export window shows the full image, then **Download PNG** (or **Share / Save** on phones). In the claude.ai preview it uses claude.ai's own save dialog, because the preview blocks ordinary downloads |
+| **Undo / Redo / Theme** | In the bar at the top of the customisation panel. Dark (default) / light |
 
 Your character, locks and theme are saved in the browser automatically.
 
@@ -80,7 +81,7 @@ assets/          PRODUCTION: optimised SVGs, manifest.json, palette.json
 source-assets/   ORIGINALS from Illustrator (kept separate; not deployed)
 scripts/         import-assets.mjs · check-assets.mjs · build.mjs · serve.mjs
 docs/            ASSET_GUIDE.md (how to prepare/add art) · ASSET_REPORT.md (sizes) · prompts/ (update briefs)
-tests/e2e.mjs    automated QA checklist (29 desktop checks; 4 mobile checks paused)
+tests/e2e.mjs    automated QA checklist (35 desktop checks; 4 mobile checks paused, run with --mobile)
 ```
 
 ### What you can change without touching code
@@ -102,11 +103,12 @@ See [`docs/ASSET_GUIDE.md`](docs/ASSET_GUIDE.md) for details.
 
 ---
 
-## Known limitations (V2.1)
+## Known limitations (V3)
 
-* **Desktop browsers only, for now.** Mobile work is paused. The responsive layout is still in the code, but phones and tablets are not tested in this version.
-* **Cross-browser testing.** The automated suite ran in Chromium here; this environment could not download Firefox or WebKit. Run `npm test -- --browser firefox` and `npm test -- --browser webkit` on your computer, and check real Safari.
-* **One head/body pair shows a small artwork edge.** Chanterelle (head 4) + Prowler (body 4) leaves a short unoutlined stretch along the top of the Prowler's raised arm. No placement hides it without burying the head; the fix belongs in the artwork.
+* **Desktop first.** On phones the page scrolls (artwork, command box, then the parts), with the action bar pinned to the bottom. Mobile polish is still paused.
+* **Cross-browser testing.** The automated suite ran in Chromium here; this environment could not download Firefox or WebKit. Run `npm test -- --browser firefox` and `npm test -- --browser webkit` on your computer, and try real Safari and iPhone/Android exports.
+* **Eye spacing** is unavailable for 13 eye designs whose eyes are drawn as one connected piece: 3, 27, 32, 34, 45, 46, 47, 50, 55, 58, 60, 61 and 63. See the asset guide.
+* **One head/body pair shows a small artwork edge.** Chanterelle (head 4) + Prowler (body 4) leaves a short unoutlined stretch along the top of the Prowler's raised arm.
 * **Magic numbers and zodiac symbols are still V1 placeholders.**
 * **Generic asset names** ("Eyes 12", "Mouth 3"). Set friendly names in the manifest.
 * **Name font coverage.** Fredoka covers Latin script; other scripts and emoji fall back to a system font, which may differ slightly in the PNG.

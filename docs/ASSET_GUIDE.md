@@ -1,4 +1,4 @@
-# MushMash Asset Guide (V2.1)
+# MushMash Asset Guide (V3)
 
 How the official artwork goes from Illustrator to the Character Creator. You can add, replace and fine-tune artwork without touching the app's code.
 
@@ -31,7 +31,7 @@ To **replace** an asset, overwrite the source file with the same name and run `n
 
 To **remove** an asset, delete the source file and run `npm run assets`. The script tells you which manifest entry disappeared.
 
-Every value you edit by hand in the manifest (names, anchors, `colors`, `featureScale`, `defaultOffset`, `neckOverrides`, `headBehindBody`) survives re-running the pipeline.
+Every value you edit by hand in the manifest (names, anchors, `colors`, `featureScale`, `defaultOffset`, `neckOverrides`, `spacing`) survives re-running the pipeline.
 
 ---
 
@@ -106,13 +106,7 @@ The head is moved so its `neck` lands exactly on the body's `neck`. Nothing is s
 "neckOverrides": { "head-01": [141, 146] }
 ```
 
-**Bodies with an outlined collar:** if a body's neckline is a closed, outlined opening (rather than an unoutlined grey socket), set
-
-```json
-"headBehindBody": true
-```
-
-The body is then drawn over the head, so the collar line wraps around the stem, and the stem sits *inside* the collar. Eyes and mouths always stay on top regardless. The Meditator (`body-03`) uses this.
+**Layering:** every body is drawn behind the head, and the head overlaps the top of the body. Eyes and mouths are always drawn on top of both.
 
 ### Measuring a body's socket
 The unoutlined grey edge at the top of a body is designed to be hidden by the head. For V2 each body's `neck` was chosen by testing every candidate position against all five heads. The search measured how much of that edge each head covers and how much of the body it hides. The results:
@@ -121,7 +115,7 @@ The unoutlined grey edge at the top of a body is designed to be hidden by the he
 |---|---|---|---|
 | body-01 Butterfly | x 124–190, y 72–79 | [157, 84] | 100 / 98 / 100 / 100 / 100 % |
 | body-02 Lotus Guardian | x 121–186, y 14–20 | [153, 30] | 100 % all |
-| body-03 Meditator | fully outlined collar, centred x 141 (opening x ≈ 100–183, dip y ≈ 23) | [141, 22] + `headBehindBody` | n/a (stem sits inside the collar) |
+| body-03 Meditator | fully outlined collar, centred x 141 (opening x ≈ 100–183, dip y ≈ 23) | [141, 22] | n/a (the stem overlaps the collar) |
 | body-04 Prowler | x 117–279, y 44–112 (long back + arm) | [155, 116], overrides for heads 1 & 4 | 100 / 98 / 99 / ≈90 / 100 % |
 | body-05 Brawler | x 104–210, y 20–29 | [159, 57] | 100 / 97 / 99 / 100 / 100 % |
 
@@ -161,6 +155,14 @@ Eyes are paired sets, drawn as one file. Users' move/size/rotate/flip edits are 
 ```js
 export const FEATURE_LIMITS = { minScale: 0.1, maxScale: 8, edgeMargin: 12 };
 ```
+
+### Eye spacing
+
+Users can move the two eyes of a pair closer together or farther apart (like the Mii Maker), from *touching* to about one eye-width wider than drawn. The app works this out from the artwork itself: it measures the eye SVG and checks that every top-level piece sits wholly on the left or the right of the pair's centre. If so, the left pieces and the right pieces move in opposite directions as whole groups. Nothing is stretched, redrawn or cut.
+
+Designs with a piece that crosses the middle can't be spaced, and the control is disabled for them with a short note. Examples: one shape for both eyes, joined lids or brows, a mask, overlapping eyeballs. In the official library that is **13 of 64**: eyes 3, 27, 32, 34, 45, 46, 47, 50, 55, 58, 60, 61 and 63.
+
+To make a design spaceable, draw each eye (with its lashes, brow, highlight…) as separate shapes or groups, with nothing spanning the gap. To switch spacing off for a design that technically splits but looks wrong when spaced, add `"spacing": false` to its manifest entry.
 
 ## 7. The canvas
 

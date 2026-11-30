@@ -21,7 +21,8 @@ const STORAGE_KEY = 'mushmash.v2.character';
 const PREFS_KEY = 'mushmash.v1.prefs';
 const HISTORY_LIMIT = 150;
 
-export const identityTransform = () => ({ x: 0, y: 0, s: 1, r: 0, f: false });
+/** sp = eye spacing, -1 (touching) … 0 (as drawn) … +1 (wide); only used for eyes. */
+export const identityTransform = () => ({ x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 });
 
 export function defaultState(lib) {
   const d = lib.manifest.defaults || {};
@@ -62,7 +63,8 @@ export function sanitizeState(raw, lib) {
     if (t && typeof t === 'object') {
       s.transforms[f] = {
         x: num(t.x, 0, -2000, 2000), y: num(t.y, 0, -2000, 2000), // re-clamped to the canvas on render
-        s: num(t.s, 1, FEATURE_LIMITS.minScale, FEATURE_LIMITS.maxScale), r: num(t.r, 0, -360, 360), f: !!t.f
+        s: num(t.s, 1, FEATURE_LIMITS.minScale, FEATURE_LIMITS.maxScale), r: num(t.r, 0, -360, 360), f: !!t.f,
+        sp: f === 'eyes' ? num(t.sp, 0, -1, 1) : 0
       };
     }
   }

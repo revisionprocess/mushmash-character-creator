@@ -3,10 +3,10 @@
  * direct dragging on the preview, finishing step (name + export), dialogs.
  */
 import { icons } from './icons.js';
-import { renderScene, fitName, decorateFeatures, featureTransform, clampFeature, SVG_NS } from './renderer.js';
+import { renderScene, fitName, decorateFeatures, featureTransform, clampFeature, eyeSplit, SVG_NS } from './renderer.js';
 import { FEATURES, RANDOMIZABLE, FEATURE_LIMITS, defaultState, identityTransform } from './state.js';
 import { randomize, suggestName } from './random.js';
-import { exportPNG, safeFilename, downloadBlob, canShareFile, shareFile } from './export.js';
+import { exportPNG, safeFilename, saveFile, blobToDataURL, getDownloadsCapability, canShareFile, shareFile } from './export.js';
 
 /** Category definitions — order is the order shown in the UI. */
 export const CATEGORIES = [
@@ -39,6 +39,7 @@ export class App {
     this.lib = lib;
     this.store = store;
     this.tab = CATEGORIES[0].key; // Color first
+    this.target = 'eyes';         // feature the command box under the artboard is editing
     this.panelKey = '';
     this.scene = null;
     this.drag = null;
@@ -46,6 +47,7 @@ export class App {
 
     this.el = {
       preview: $('#preview'),
+      dock: $('#dock'),
       tabs: $('#tabs'),
       panel: $('#panel'),
       undo: $('#undo'),
@@ -63,6 +65,8 @@ export class App {
     this.buildTabs();
     this.bindGlobal();
     this.bindPreviewDrag();
+    this.buildDock();
+    getDownloadsCapability(); // warm up: in the claude.ai viewer, saving goes through its downloads capability
     this.store.subscribe((state, meta) => this.onChange(state, meta));
     this.renderAll();
     document.fonts?.ready.then(() => this.renderPreview());
@@ -80,6 +84,7 @@ export class App {
   }
 
   onChange(state, meta = {}) {
+    this.updateDock();
     if (meta.locks) { this.updateChrome(); this.renderPanel(); return; }
     this.applyAccent();
     this.renderPreview(meta);
@@ -120,8 +125,9 @@ export class App {
     this.el.preview.replaceChildren(scene);
     this.scene = scene;
     fitName(scene, this.lib);
-    decorateFeatures(scene, FEATURES.includes(this.tab) ? this.tab : null);
+    decorateFeatures(scene, this.ringSlot());
     this.animateChanges(meta);
+    this.updateDock(); // eye-spacing availability depends on the (now loaded) eye artwork
   }
 
   animateChanges(meta) {
@@ -194,9 +200,10 @@ export class App {
     this.tab = key;
     this.updateChrome();
     this.renderPanel();
-    decorateFeatures(this.scene, FEATURES.includes(key) ? key : null);
+    if (FEATURES.includes(key)) this.setTarget(key, false);
+    decorateFeatures(this.scene, this.ringSlot());
     const btn = $(`#tab-${key}`);
-    btn?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+    scrollWithin(this.el.tabs, btn, 'x');
     if (focus) btn?.focus();
   }
 
@@ -218,7 +225,7 @@ export class App {
       requestAnimationFrame(() => {
         this.fitThumbnails();
         // long libraries (64 eyes…): bring the current pick into view when the tab opens
-        if (!keepScroll) scroller.querySelector('.tile.is-selected')?.scrollIntoView({ block: 'nearest' });
+        if (!keepScroll) scrollWithin(scroller, scroller.querySelector('.tile.is-selected'));
       });
     }
     this.patchPanel(cat);
@@ -282,7 +289,6 @@ export class App {
     }
     wrap.appendChild(grid);
 
-    if (cat.kind === 'feature') wrap.appendChild(this.buildAdjust(cat.key));
     return wrap;
   }
 
@@ -310,21 +316,6 @@ export class App {
       lock.classList.toggle('is-locked', locked);
       lock.innerHTML = `${locked ? icons.lock : icons.unlock}<span>${locked ? 'Locked' : 'Lock'}</span>`;
       lock.title = locked ? 'Unlock: Randomize may change this' : 'Lock: keep this when randomizing';
-    }
-    if (cat.kind === 'feature') {
-      const t = s.transforms[cat.key];
-      const modified = JSON.stringify(t) !== JSON.stringify(identityTransform());
-      const reset = p.querySelector('[data-adjust="reset"]');
-      if (reset) reset.disabled = !modified;
-      const flip = p.querySelector('[data-adjust="flip"]');
-      if (flip) flip.setAttribute('aria-pressed', t.f);
-      const slider = p.querySelector('.size-slider input');
-      if (slider && document.activeElement !== slider) slider.value = scaleToSlider(t.s);
-      const out = p.querySelector('.size-slider output');
-      if (out) out.textContent = `${Math.round(t.s * 100)}%`;
-      const hasArt = !!this.lib.get(cat.key, s[cat.key])?.file;
-      p.querySelector('.adjust')?.classList.toggle('is-disabled', !hasArt);
-      p.querySelector('.adjust-badge')?.toggleAttribute('hidden', !modified);
     }
     if (cat.kind === 'finish') {
       const input = p.querySelector('#nameInput');
@@ -378,50 +369,106 @@ export class App {
     });
   }
 
-  buildAdjust(slot) {
-    const open = this.store.prefs.adjustOpen;
-    const box = h('div', { class: `adjust${open ? ' is-open' : ''}` });
-    const toggle = h('button', { class: 'adjust-toggle', type: 'button', 'aria-expanded': open },
-      `${icons.sliders}<span>Adjust position</span><span class="adjust-badge" hidden>edited</span><span class="chev">${icons.down}</span>`);
-    toggle.addEventListener('click', () => {
-      const now = !box.classList.contains('is-open');
-      box.classList.toggle('is-open', now);
-      toggle.setAttribute('aria-expanded', now);
-      if (now) body.addEventListener('transitionend', () => box.scrollIntoView({ block: 'nearest' }), { once: true });
-      this.store.setPref('adjustOpen', now);
-    });
-    box.appendChild(toggle);
+  /* ------------------------------------------------------------ command box (dock) */
 
-    const body = h('div', { class: 'adjust-body' });
-    const btn = (action, icon, label, cls = '') => {
-      const b = h('button', { class: `pad-btn ${cls}`, type: 'button', 'data-adjust': action, 'aria-label': label, title: label }, icon);
-      this.bindRepeat(b, (n) => this.adjust(slot, action, n), !['flip', 'reset'].includes(action));
+  /** Selection ring: shown while a feature tab is open or the command box is in use. */
+  ringSlot() {
+    return FEATURES.includes(this.tab) || this._dockActive || this.drag ? this.target : null;
+  }
+
+  setTarget(slot, redraw = true) {
+    if (!FEATURES.includes(slot)) return;
+    this.target = slot;
+    this.updateDock();
+    if (redraw && this.scene) decorateFeatures(this.scene, this.ringSlot());
+  }
+
+  /**
+   * The transformation command box, docked directly under the artboard so a part can be
+   * picked in the panel and adjusted without scrolling. One box for both features.
+   */
+  buildDock() {
+    const dock = this.el.dock;
+    const btn = (action, icon, label, opts = {}) => {
+      const b = h('button', { class: `pad-btn ${opts.cls || ''}`, type: 'button', 'data-adjust': action, 'aria-label': label, title: label }, icon);
+      this.bindRepeat(b, (n) => this.adjust(opts.slot || this.target, action, n), opts.repeat ?? true);
       return b;
     };
-    const dpad = h('div', { class: 'dpad' });
-    dpad.append(btn('up', icons.up, 'Move up', 'd-up'), btn('left', icons.left, 'Move left', 'd-left'),
-      h('span', { class: 'd-center', 'aria-hidden': 'true' }, icons.move),
-      btn('right', icons.right, 'Move right', 'd-right'), btn('down', icons.down, 'Move down', 'd-down'));
-    const tools = h('div', { class: 'tools' });
-    const pair = (label, a, b) => { const g = h('div', { class: 'tool-pair' }); g.append(a, b); g.appendChild(h('span', { class: 'tool-label' }, label)); return g; };
-    tools.append(
-      pair('Size', btn('smaller', icons.smaller, 'Smaller'), btn('bigger', icons.bigger, 'Bigger')),
-      pair('Rotate', btn('ccw', icons.rotateCCW, 'Rotate counter-clockwise'), btn('cw', icons.rotateCW, 'Rotate clockwise')),
-      pair('Flip · Reset', btn('flip', icons.flip, 'Flip horizontally'), btn('reset', icons.reset, `Reset ${slot}`))
-    );
-    // Size slider: logarithmic so 0.1× … 8× is equally easy to dial in both directions
-    const size = h('label', { class: 'size-slider' },
-      `<span class="tool-label">Size</span><input type="range" min="0" max="1000" step="1" aria-label="${slot} size"><output>100%</output>`);
-    const range = size.querySelector('input');
-    range.value = scaleToSlider(this.store.state.transforms[slot].s);
-    range.addEventListener('input', () => {
-      const v = sliderToScale(Number(range.value));
+    const head = h('div', { class: 'dock-row dock-head' });
+    const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Feature to adjust' });
+    for (const slot of FEATURES) {
+      const b = h('button', { class: 'seg-btn', type: 'button', role: 'radio', 'data-target': slot },
+        `${icons[slot]}<span>${slot === 'eyes' ? 'Eyes' : 'Mouth'}</span>`);
+      b.addEventListener('click', () => this.setTarget(slot));
+      seg.appendChild(b);
+    }
+    head.append(seg, h('span', { class: 'dock-badge', hidden: true }, 'edited'), h('span', { class: 'dock-spacer' }),
+      btn('flip', icons.flip, 'Flip horizontally', { repeat: false }),
+      (() => { const r = btn('reset', icons.reset, 'Reset this feature', { repeat: false, cls: 'pad-text' }); r.insertAdjacentHTML('beforeend', '<span>Reset</span>'); return r; })());
+
+    const tools = h('div', { class: 'dock-row dock-tools' });
+    const group = (label, ...kids) => { const g = h('div', { class: 'dock-group', role: 'group', 'aria-label': label }); g.append(...kids); return g; };
+    const size = h('input', { type: 'range', min: 0, max: 1000, step: 1, 'aria-label': 'Size', class: 'dock-range' });
+    size.addEventListener('input', () => {
+      const slot = this.target, v = sliderToScale(Number(size.value));
       this.store.commit(d => { d.transforms[slot] = clampFeature(this.lib, d, slot, { ...d.transforms[slot], s: v }); }, { coalesce: `size-${slot}`, meta: { drag: true } });
     });
-    body.append(dpad, tools, size);
-    box.appendChild(body);
-    box.appendChild(h('p', { class: 'hint' }, `${icons.sparkle}<span>Tip: drag the ${slot} anywhere on your Shroomie — even off the head.</span>`));
-    return box;
+    // one undo step per slider gesture: releasing the slider closes the step
+    const endGesture = () => { this.store._coalesce = null; };
+    size.addEventListener('change', endGesture);
+    tools.append(
+      group('Move', btn('left', icons.left, 'Move left'), btn('up', icons.up, 'Move up'), btn('down', icons.down, 'Move down'), btn('right', icons.right, 'Move right')),
+      group('Rotate', btn('ccw', icons.rotateCCW, 'Rotate counter-clockwise'), btn('cw', icons.rotateCW, 'Rotate clockwise')),
+      group('Size', btn('smaller', icons.smaller, 'Smaller'), size, btn('bigger', icons.bigger, 'Bigger'), h('output', { class: 'dock-out', 'data-out': 'size' }, '100%'))
+    );
+
+    const spacing = h('div', { class: 'dock-row dock-spacing' });
+    const sp = h('input', { type: 'range', min: -100, max: 100, step: 1, 'aria-label': 'Eye spacing', class: 'dock-range', list: 'mm-sp-ticks' });
+    sp.addEventListener('input', () => {
+      const v = Math.abs(Number(sp.value)) <= 3 ? 0 : Number(sp.value) / 100; // gentle snap to "as drawn"
+      this.store.commit(d => { d.transforms.eyes.sp = v; }, { coalesce: 'eye-spacing', meta: { drag: true } });
+    });
+    sp.addEventListener('change', endGesture);
+    spacing.append(
+      h('span', { class: 'dock-label' }, 'Eye spacing'),
+      btn('closer', icons.closer, 'Eyes closer together', { slot: 'eyes' }), sp, btn('wider', icons.wider, 'Eyes farther apart', { slot: 'eyes' }),
+      btn('spreset', icons.reset, 'Reset eye spacing', { slot: 'eyes', repeat: false }),
+      h('span', { class: 'dock-note', hidden: true }, 'These eyes are drawn as one piece, so their spacing can’t change.'),
+      h('datalist', { id: 'mm-sp-ticks' }, '<option value="0"></option>')
+    );
+
+    dock.replaceChildren(head, tools, spacing);
+    dock.addEventListener('pointerenter', () => { this._dockActive = true; decorateFeatures(this.scene, this.ringSlot()); });
+    dock.addEventListener('pointerleave', () => { this._dockActive = dock.contains(document.activeElement); decorateFeatures(this.scene, this.ringSlot()); });
+    dock.addEventListener('focusin', () => { this._dockActive = true; decorateFeatures(this.scene, this.ringSlot()); });
+    dock.addEventListener('focusout', (e) => { if (!dock.contains(e.relatedTarget)) { this._dockActive = false; decorateFeatures(this.scene, this.ringSlot()); } });
+    this.updateDock();
+  }
+
+  /** Reflect the current target + state in the command box. */
+  updateDock() {
+    const dock = this.el.dock;
+    if (!dock?.firstChild) return;
+    const s = this.store.state, slot = this.target, t = s.transforms[slot];
+    dock.dataset.target = slot;
+    dock.querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.target === slot));
+    const isDefault = (x) => x.x === 0 && x.y === 0 && x.s === 1 && x.r === 0 && !x.f && !(x.sp || 0);
+    dock.querySelector('.dock-badge').hidden = isDefault(t);
+    dock.querySelector('[data-adjust="reset"]').disabled = isDefault(t);
+    dock.querySelector('[data-adjust="flip"]').setAttribute('aria-pressed', t.f);
+    const size = dock.querySelector('.dock-tools .dock-range');
+    if (document.activeElement !== size) size.value = scaleToSlider(t.s);
+    dock.querySelector('[data-out="size"]').textContent = `${Math.round(t.s * 100)}%`;
+    // eye spacing: only for eye designs whose two eyes are separate pieces of artwork
+    const split = eyeSplit(this.lib, this.lib.get('eyes', s.eyes));
+    const row = dock.querySelector('.dock-spacing');
+    const can = split.ok;
+    row.classList.toggle('is-disabled', !can);
+    row.querySelectorAll('button, input').forEach(el => { el.disabled = !can; });
+    row.querySelector('.dock-note').hidden = can || split.reason === 'loading';
+    const sp = row.querySelector('.dock-range');
+    if (document.activeElement !== sp) sp.value = Math.round((s.transforms.eyes.sp || 0) * 100);
+    if (can) row.querySelector('[data-adjust="spreset"]').disabled = !s.transforms.eyes.sp;
   }
 
   /**
@@ -460,11 +507,14 @@ export class App {
         case 'ccw': t.r = wrapDeg(t.r - ROTATE_STEP); break;
         case 'flip': t.f = !t.f; break;
         case 'reset': t = identityTransform(); break;
+        case 'closer': t.sp = Math.max(-1, (t.sp || 0) - 0.05 * boost); break;
+        case 'wider': t.sp = Math.min(1, (t.sp || 0) + 0.05 * boost); break;
+        case 'spreset': t.sp = 0; break;
       }
       t = clampFeature(this.lib, d, slot, t); // free placement; centre stays inside the square
-      for (const k of ['x', 'y', 's', 'r']) t[k] = Math.round(t[k] * 1000) / 1000;
+      for (const k of ['x', 'y', 's', 'r', 'sp']) t[k] = Math.round((t[k] || 0) * 1000) / 1000;
       d.transforms[slot] = t;
-    }, { coalesce: ['flip', 'reset'].includes(action) ? null : `adjust-${slot}-${action}`, meta: { drag: true } });
+    }, { coalesce: ['flip', 'reset', 'spreset'].includes(action) ? null : `adjust-${slot}-${action}`, meta: { drag: true } });
   }
 
   buildFinish() {
@@ -541,7 +591,7 @@ export class App {
       };
       host.setPointerCapture(e.pointerId);
       host.classList.add('is-dragging');
-      if (this.tab !== slot) this.selectTab(slot);
+      this.setTarget(slot, false); // the command box follows whatever you grab
       decorateFeatures(this.scene, slot);
     });
     host.addEventListener('pointermove', (e) => {
@@ -586,9 +636,9 @@ export class App {
       if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? store.redo() : store.undo(); return; }
       if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); store.redo(); return; }
       if (typing || mod || document.querySelector('dialog[open]')) return;
-      if (FEATURES.includes(this.tab) && !e.target.closest?.('.tabs')) {
+      if ((FEATURES.includes(this.tab) || this._dockActive) && !e.target.closest?.('.tabs')) {
         const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'bigger', '=': 'bigger', '-': 'smaller', '[': 'ccw', ']': 'cw' };
-        if (map[e.key]) { e.preventDefault(); this.adjust(this.tab, map[e.key]); }
+        if (map[e.key]) { e.preventDefault(); this.adjust(this.target, map[e.key]); }
       }
     });
   }
@@ -620,7 +670,21 @@ export class App {
 
   /* ------------------------------------------------------------ export */
 
+  /**
+   * Export: render the 2048² PNG, show it, then save it the way this environment allows.
+   * Guarded against double clicks; every outcome is reported — nothing fails silently.
+   */
   async openExport() {
+    if (this._exporting) return;
+    this._exporting = true;
+    const triggers = [this.el.exportBtn, ...this.el.panel.querySelectorAll('[data-action="export"]')];
+    const setBusy = (busy) => triggers.forEach(b => {
+      b.disabled = busy;
+      b.classList.toggle('is-busy', busy);
+      b.setAttribute('aria-busy', busy);
+      const label = b.querySelector('span');
+      if (label) { label.dataset.label ??= label.textContent; label.textContent = busy ? 'Exporting…' : label.dataset.label; }
+    });
     const dlg = $('#exportDialog');
     const s = this.store.state;
     const filename = safeFilename(s.name);
@@ -629,30 +693,54 @@ export class App {
     body.innerHTML = `<div class="export-loading"><span class="spinner"></span><p>Painting your Shroomie…</p></div>`;
     actions.innerHTML = '';
     $('.export-title', dlg).textContent = s.name.trim() ? `${s.name.trim()} is ready!` : 'Your Shroomie is ready!';
+    setBusy(true);
     if (!dlg.open) dlg.showModal();
     try {
       await this.idle; // every selected part must be on screen first
       const { blob } = await exportPNG(this.scene, 2048);
-      this.exportResult = { blob, filename };
-      const url = URL.createObjectURL(blob);
+      const preview = await blobToDataURL(blob); // data: URL — blob: images are blocked on some hosts
       const isTransparent = !this.lib.manifest.layout.canvasColor;
-      body.innerHTML = `<figure class="export-figure${isTransparent ? ' is-transparent' : ''}"><img alt="Exported Shroomie" src="${url}"></figure>
-        <p class="export-meta">${esc(filename)} · 2048 × 2048 · ${(blob.size / 1024).toFixed(0)} KB${isTransparent ? ' · transparent' : ''}</p>`;
-      const dl = h('button', { class: 'btn btn-primary btn-lg', type: 'button' }, `${icons.download}<span>Download</span>`);
-      dl.addEventListener('click', () => { downloadBlob(blob, filename); this.toast('Saved! Check your downloads.'); });
+      body.innerHTML = `<figure class="export-figure${isTransparent ? ' is-transparent' : ''}"><img alt="Your exported Shroomie (2048 × 2048 PNG)" src="${preview}"></figure>
+        <p class="export-meta">${esc(filename)} · 2048 × 2048 PNG · ${(blob.size / 1024).toFixed(0)} KB${isTransparent ? ' · transparent' : ''}</p>
+        <p class="export-status" role="status" aria-live="polite"></p>`;
+      const status = $('.export-status', body);
+      const say = (msg, kind = '') => { status.textContent = msg; status.dataset.kind = kind; };
+
+      const dl = h('button', { class: 'btn btn-primary btn-lg', type: 'button' }, `${icons.download}<span>Download PNG</span>`);
+      dl.addEventListener('click', async () => {
+        if (dl.disabled) return;
+        dl.disabled = true;
+        say('Saving…');
+        try {
+          const r = await saveFile(blob, filename);
+          if (r.confirmed) { say(`Saved ${filename}.`, 'ok'); this.toast('Saved!'); }
+          else say(`Download started: ${filename}. If nothing appears, right-click (or long-press) the picture above and choose “Save Image”.`, 'info');
+        } catch (err) {
+          if (err.cancelled) say('Save cancelled.');
+          else { console.error(err); say(`Couldn’t save: ${err.message} You can still right-click (or long-press) the picture to save it.`, 'error'); this.toast('Saving failed — see the export window.'); }
+        } finally {
+          dl.disabled = false;
+        }
+      });
       actions.appendChild(dl);
       if (canShareFile(blob, filename)) {
         const sh = h('button', { class: 'btn btn-ghost btn-lg', type: 'button' }, `${icons.share}<span>Share / Save</span>`);
         sh.addEventListener('click', async () => {
-          try { await shareFile(blob, filename, s.name || 'My Shroomie'); } catch (err) { if (err?.name !== 'AbortError') this.toast('Sharing is not available — use Download.'); }
+          try { await shareFile(blob, filename, s.name || 'My Shroomie'); say('Shared.', 'ok'); }
+          catch (err) { if (err?.name !== 'AbortError') say('Sharing isn’t available here — use Download PNG.', 'error'); }
         });
         actions.appendChild(sh);
-        body.insertAdjacentHTML('beforeend', '<p class="export-tip">On phones, “Share / Save” lets you save straight to Photos.</p>');
       }
-      dlg.addEventListener('close', () => URL.revokeObjectURL(url), { once: true });
     } catch (err) {
       console.error(err);
-      body.innerHTML = `<p class="export-error">Sorry — the export failed in this browser. (${esc(err.message || String(err))})</p>`;
+      body.innerHTML = `<p class="export-error" role="alert">Sorry — the PNG couldn’t be created. ${esc(err.message || String(err))}</p>`;
+      const retry = h('button', { class: 'btn btn-primary btn-lg', type: 'button' }, `${icons.reset}<span>Try again</span>`);
+      retry.addEventListener('click', () => this.openExport());
+      actions.appendChild(retry);
+      this.toast('Export failed — see the export window.');
+    } finally {
+      setBusy(false);
+      this._exporting = false;
     }
   }
 
@@ -699,4 +787,22 @@ function luminance(hex) {
   const c = toHex6(hex).slice(1);
   const [r, g, b] = [0, 2, 4].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Bring `el` into view inside its own scroll container only — never scrolls the page
+ * (scrollIntoView would, on layouts where the page itself scrolls).
+ */
+function scrollWithin(container, el, axis = 'y') {
+  if (!container || !el) return;
+  const c = container.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (axis === 'x') {
+    if (container.scrollWidth <= container.clientWidth) return;
+    if (r.left < c.left) container.scrollLeft -= c.left - r.left + 8;
+    else if (r.right > c.right) container.scrollLeft += r.right - c.right + 8;
+  } else {
+    if (container.scrollHeight <= container.clientHeight) return;
+    if (r.top < c.top) container.scrollTop -= c.top - r.top + 8;
+    else if (r.bottom > c.bottom) container.scrollTop += r.bottom - c.bottom + 8;
+  }
 }

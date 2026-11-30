@@ -162,9 +162,7 @@
       },
       "colors": {
         "#cbccce": "primary"
-      },
-      "headBehindBody": true,
-      "_headBehindBody": "Outlined collar: the robe neckline is drawn over the head stem, so the stem sits inside the collar."
+      }
     },
     {
       "id": "body-04",
@@ -953,73 +951,73 @@
     {
       "id": "aries",
       "name": "Aries",
-      "dates": "Mar 21 – Apr 19",
+      "dates": "Mar 21 \u2013 Apr 19",
       "file": "zodiac/aries.svg"
     },
     {
       "id": "taurus",
       "name": "Taurus",
-      "dates": "Apr 20 – May 20",
+      "dates": "Apr 20 \u2013 May 20",
       "file": "zodiac/taurus.svg"
     },
     {
       "id": "gemini",
       "name": "Gemini",
-      "dates": "May 21 – Jun 20",
+      "dates": "May 21 \u2013 Jun 20",
       "file": "zodiac/gemini.svg"
     },
     {
       "id": "cancer",
       "name": "Cancer",
-      "dates": "Jun 21 – Jul 22",
+      "dates": "Jun 21 \u2013 Jul 22",
       "file": "zodiac/cancer.svg"
     },
     {
       "id": "leo",
       "name": "Leo",
-      "dates": "Jul 23 – Aug 22",
+      "dates": "Jul 23 \u2013 Aug 22",
       "file": "zodiac/leo.svg"
     },
     {
       "id": "virgo",
       "name": "Virgo",
-      "dates": "Aug 23 – Sep 22",
+      "dates": "Aug 23 \u2013 Sep 22",
       "file": "zodiac/virgo.svg"
     },
     {
       "id": "libra",
       "name": "Libra",
-      "dates": "Sep 23 – Oct 22",
+      "dates": "Sep 23 \u2013 Oct 22",
       "file": "zodiac/libra.svg"
     },
     {
       "id": "scorpio",
       "name": "Scorpio",
-      "dates": "Oct 23 – Nov 21",
+      "dates": "Oct 23 \u2013 Nov 21",
       "file": "zodiac/scorpio.svg"
     },
     {
       "id": "sagittarius",
       "name": "Sagittarius",
-      "dates": "Nov 22 – Dec 21",
+      "dates": "Nov 22 \u2013 Dec 21",
       "file": "zodiac/sagittarius.svg"
     },
     {
       "id": "capricorn",
       "name": "Capricorn",
-      "dates": "Dec 22 – Jan 19",
+      "dates": "Dec 22 \u2013 Jan 19",
       "file": "zodiac/capricorn.svg"
     },
     {
       "id": "aquarius",
       "name": "Aquarius",
-      "dates": "Jan 20 – Feb 18",
+      "dates": "Jan 20 \u2013 Feb 18",
       "file": "zodiac/aquarius.svg"
     },
     {
       "id": "pisces",
       "name": "Pisces",
-      "dates": "Feb 19 – Mar 20",
+      "dates": "Feb 19 \u2013 Mar 20",
       "file": "zodiac/pisces.svg"
     }
   ]
