@@ -6,8 +6,15 @@
  * cover asset swaps, colours, transforms, name edits — everything.
  */
 
-export const FEATURES = ['eyes', 'mouth', 'nose'];
-export const RANDOMIZABLE = ['head', 'body', 'eyes', 'mouth', 'nose', 'color', 'number', 'zodiac', 'background'];
+export const FEATURES = ['eyes', 'mouth'];
+export const RANDOMIZABLE = ['color', 'head', 'body', 'eyes', 'mouth', 'number', 'zodiac'];
+
+/**
+ * Eyes/mouth adjustment limits — one place to change them.
+ * Scale is a multiplier on the asset's default size. Position is free: the renderer only
+ * keeps the feature's centre inside the square (edgeMargin, canvas units) so it can't be lost.
+ */
+export const FEATURE_LIMITS = { minScale: 0.1, maxScale: 8, edgeMargin: 12 };
 
 // v2: official art uses different ids and art-unit transforms, so V1 saves are not reused.
 const STORAGE_KEY = 'mushmash.v2.character';
@@ -21,41 +28,41 @@ export function defaultState(lib) {
   const first = slot => lib.list(slot)[0]?.id;
   const pick = (slot, id) => (lib.get(slot, id) ? id : first(slot));
   return {
+    color: lib.colors.some(c => c.id === d.color) ? d.color : lib.colors[0].id,
     head: pick('head', d.head),
     body: pick('body', d.body),
     eyes: pick('eyes', d.eyes),
     mouth: pick('mouth', d.mouth),
-    nose: pick('nose', d.nose),
-    color: lib.colors.some(c => c.id === d.color) ? d.color : lib.colors[0].id,
     number: lib.manifest.magicNumbers.includes(d.number) ? d.number : lib.manifest.magicNumbers[0],
     zodiac: pick('zodiac', d.zodiac),
-    background: pick('background', d.background),
-    bgColor: d.bgColor || lib.manifest.solidColors?.[0] || '#ffffff',
     name: '',
     showName: true,
-    transforms: { eyes: identityTransform(), mouth: identityTransform(), nose: identityTransform() }
+    transforms: { eyes: identityTransform(), mouth: identityTransform() }
   };
 }
 
-/** Repair a saved/foreign state against the current library (assets may have been removed). */
+/**
+ * Repair a saved/foreign state against the current library (assets may have been removed).
+ * Only known fields are copied, so fields from older versions (V2's nose, background,
+ * bgColor) are dropped silently.
+ */
 export function sanitizeState(raw, lib) {
   const base = defaultState(lib);
   if (!raw || typeof raw !== 'object') return base;
   const s = { ...base };
-  for (const slot of ['head', 'body', 'eyes', 'mouth', 'nose', 'zodiac', 'background']) {
+  for (const slot of ['head', 'body', 'eyes', 'mouth', 'zodiac']) {
     if (typeof raw[slot] === 'string' && lib.get(slot, raw[slot])) s[slot] = raw[slot];
   }
   if (lib.colors.some(c => c.id === raw.color)) s.color = raw.color;
   if (lib.manifest.magicNumbers.includes(raw.number)) s.number = raw.number;
-  if (typeof raw.bgColor === 'string' && /^#[0-9a-f]{3,8}$/i.test(raw.bgColor)) s.bgColor = raw.bgColor;
   if (typeof raw.name === 'string') s.name = raw.name.slice(0, 40);
   if (typeof raw.showName === 'boolean') s.showName = raw.showName;
   for (const f of FEATURES) {
     const t = raw.transforms?.[f];
     if (t && typeof t === 'object') {
       s.transforms[f] = {
-        x: num(t.x, 0, -150, 150), y: num(t.y, 0, -150, 150),
-        s: num(t.s, 1, 0.25, 4), r: num(t.r, 0, -360, 360), f: !!t.f
+        x: num(t.x, 0, -2000, 2000), y: num(t.y, 0, -2000, 2000), // re-clamped to the canvas on render
+        s: num(t.s, 1, FEATURE_LIMITS.minScale, FEATURE_LIMITS.maxScale), r: num(t.r, 0, -360, 360), f: !!t.f
       };
     }
   }

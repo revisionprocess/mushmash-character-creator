@@ -18,18 +18,16 @@ const serializer = new XMLSerializer();
 
 /** Category key in the manifest for each editable slot. */
 export const SLOT_TO_LIST = {
-  head: 'heads', body: 'bodies', eyes: 'eyes', mouth: 'mouths', nose: 'noses',
-  zodiac: 'zodiac', background: 'backgrounds'
+  head: 'heads', body: 'bodies', eyes: 'eyes', mouth: 'mouths', zodiac: 'zodiac'
 };
 
 let uid = 0;
 const templates = new Map(); // file path -> { text, viewBox:[x,y,w,h] }
 const pending = new Map();   // file path -> Promise (in-flight loads, shared)
-const images = new Map();    // raster file path -> data: URL (inlined so PNG export can see it)
 const failed = new Set();
 
-/** Categories fetched at start-up (small, always needed). Eyes, mouths and backgrounds load on demand. */
-const EAGER = ['heads', 'bodies', 'noses', 'zodiac'];
+/** Categories fetched at start-up (small, always needed). Eyes and mouths load on demand. */
+const EAGER = ['heads', 'bodies', 'zodiac'];
 
 export class Library {
   constructor(manifest, palette) {
@@ -42,19 +40,17 @@ export class Library {
     }
   }
 
-  isLoaded(file) { return !file || templates.has(file) || images.has(file) || failed.has(file); }
+  isLoaded(file) { return !file || templates.has(file) || failed.has(file); }
 
-  /** Load one asset file (SVG template or raster image). Shared promise; never rejects. */
+  /** Load one SVG asset file. Shared promise; never rejects. */
   load(file) {
     if (this.isLoaded(file)) return Promise.resolve();
     if (pending.has(file)) return pending.get(file);
-    const isImage = /\.(webp|avif|png|jpe?g)$/i.test(file);
     const p = (async () => {
       try {
         const res = await fetch(ASSET_ROOT + file);
         if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
-        if (isImage) images.set(file, await blobToDataURL(await res.blob()));
-        else templates.set(file, prepareTemplate(await res.text(), this.colorMaps.get(file)));
+        templates.set(file, prepareTemplate(await res.text(), this.colorMaps.get(file)));
       } catch (err) {
         failed.add(file);
         console.warn(`[MushMash] Could not load asset "${file}":`, err.message);
@@ -69,7 +65,7 @@ export class Library {
   /** Files a character state needs on screen. */
   filesFor(state) {
     const files = [];
-    for (const slot of ['head', 'body', 'eyes', 'mouth', 'nose', 'zodiac', 'background']) {
+    for (const slot of ['head', 'body', 'eyes', 'mouth', 'zodiac']) {
       const f = this.get(slot, state[slot])?.file;
       if (f) files.push(f);
     }
@@ -82,8 +78,6 @@ export class Library {
     return missing.length ? Promise.all(missing.map(f => this.load(f))) : null;
   }
 
-  image(file) { return images.get(file) || null; }
-
   list(slot) { return this.manifest[SLOT_TO_LIST[slot]] || []; }
   get(slot, id) { return this.list(slot).find(a => a.id === id) || null; }
   color(id) { return this.colors.find(c => c.id === id) || this.colors[0]; }
@@ -91,7 +85,7 @@ export class Library {
 
   /**
    * Create a live <svg> element for an asset file, recoloured for `roles`.
-   * Returns null for "empty" assets (e.g. No Nose) or files that failed to load.
+   * Returns null for files that are missing or failed to load.
    */
   instantiate(file, roles) {
     const tpl = this.template(file);
@@ -252,13 +246,4 @@ function normalizeMap(map) {
   const out = {};
   for (const [k, v] of Object.entries(map)) { const c = normalizeColor(k); if (c) out[c] = v; }
   return out;
-}
-
-function blobToDataURL(blob) {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader();
-    r.onload = () => resolve(r.result);
-    r.onerror = () => reject(r.error);
-    r.readAsDataURL(blob);
-  });
 }

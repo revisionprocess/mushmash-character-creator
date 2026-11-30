@@ -5,8 +5,10 @@
     "size": 1000
   },
   "layout": {
+    "canvasColor": null,
+    "_canvasColor": "null = transparent PNG export; a hex colour (e.g. \"#ffffff\") fills the square instead.",
     "character": {
-      "scale": 1.58,
+      "scale": 1.57,
       "box": [100, 75, 800, 795],
       "_comment": "Every character uses the same scale; the assembled head+body is centred in box [x, y, w, h] and only shrinks if a combination would not fit."
     },
@@ -33,22 +35,16 @@
     },
     "mouth": {
       "scale": 0.72
-    },
-    "nose": {
-      "scale": 0.55
     }
   },
   "defaults": {
+    "color": "red",
     "head": "head-05",
     "body": "body-01",
     "eyes": "eyes-41",
     "mouth": "mouth-17",
-    "nose": "none",
-    "color": "red",
     "number": 3,
-    "zodiac": "leo",
-    "background": "bg-01",
-    "bgColor": "#d9e3cc"
+    "zodiac": "leo"
   },
   "heads": [
     {
@@ -60,7 +56,6 @@
       "anchors": {
         "neck": [165, 266],
         "eyes": [165, 208],
-        "nose": [165, 225],
         "mouth": [165, 240]
       },
       "colors": {
@@ -76,7 +71,6 @@
       "anchors": {
         "neck": [198, 267],
         "eyes": [198, 217],
-        "nose": [198, 233],
         "mouth": [198, 246]
       },
       "colors": {
@@ -92,7 +86,6 @@
       "anchors": {
         "neck": [141, 309],
         "eyes": [141, 263],
-        "nose": [141, 278],
         "mouth": [141, 290]
       },
       "featureScale": 0.85,
@@ -109,7 +102,6 @@
       "anchors": {
         "neck": [180, 265],
         "eyes": [180, 198],
-        "nose": [180, 217],
         "mouth": [180, 232]
       },
       "colors": {
@@ -125,7 +117,6 @@
       "anchors": {
         "neck": [178, 265],
         "eyes": [178, 221],
-        "nose": [178, 237],
         "mouth": [178, 249]
       },
       "colors": {
@@ -167,11 +158,13 @@
       "thumbnail": "bodies/body-03.svg",
       "source": "bodies/body3.svg",
       "anchors": {
-        "neck": [103, 30]
+        "neck": [141, 22]
       },
       "colors": {
         "#cbccce": "primary"
-      }
+      },
+      "headBehindBody": true,
+      "_headBehindBody": "Outlined collar: the robe neckline is drawn over the head stem, so the stem sits inside the collar."
     },
     {
       "id": "body-04",
@@ -948,28 +941,6 @@
       "source": "mouths/mouths41.svg"
     }
   ],
-  "noses": [
-    {
-      "id": "none",
-      "name": "No Nose",
-      "file": null
-    },
-    {
-      "id": "nose-dot",
-      "name": "Dot",
-      "file": "noses/nose-dot.svg"
-    },
-    {
-      "id": "nose-button",
-      "name": "Button",
-      "file": "noses/nose-button.svg"
-    },
-    {
-      "id": "nose-pointy",
-      "name": "Pointy",
-      "file": "noses/nose-pointy.svg"
-    }
-  ],
   "magicNumbers": [
     1,
     2,
@@ -1051,160 +1022,5 @@
       "dates": "Feb 19 – Mar 20",
       "file": "zodiac/pisces.svg"
     }
-  ],
-  "backgrounds": [
-    {
-      "id": "transparent",
-      "name": "Transparent",
-      "type": "transparent",
-      "randomizable": false
-    },
-    {
-      "id": "solid",
-      "name": "Solid Color",
-      "type": "solid"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-01",
-      "name": "Forest 1",
-      "type": "image",
-      "file": "backgrounds/bg-01.webp",
-      "thumbnail": "backgrounds/bg-01.webp",
-      "width": 142,
-      "height": 142,
-      "source": "backgrounds/Asset 1.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-02",
-      "name": "Forest 2",
-      "type": "image",
-      "file": "backgrounds/bg-02.webp",
-      "thumbnail": "backgrounds/bg-02.webp",
-      "width": 141,
-      "height": 141,
-      "source": "backgrounds/Asset 2.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-03",
-      "name": "Forest 3",
-      "type": "image",
-      "file": "backgrounds/bg-03.webp",
-      "thumbnail": "backgrounds/bg-03.webp",
-      "width": 141,
-      "height": 141,
-      "source": "backgrounds/Asset 3.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-04",
-      "name": "Forest 4",
-      "type": "image",
-      "file": "backgrounds/bg-04.webp",
-      "thumbnail": "backgrounds/bg-04.webp",
-      "width": 141,
-      "height": 141,
-      "source": "backgrounds/Asset 4.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-05",
-      "name": "Forest 5",
-      "type": "image",
-      "file": "backgrounds/bg-05.webp",
-      "thumbnail": "backgrounds/bg-05.webp",
-      "width": 142,
-      "height": 142,
-      "source": "backgrounds/Asset 5.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-06",
-      "name": "Forest 6",
-      "type": "image",
-      "file": "backgrounds/bg-06.webp",
-      "thumbnail": "backgrounds/bg-06.webp",
-      "width": 141,
-      "height": 141,
-      "source": "backgrounds/Asset 6.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-07",
-      "name": "Forest 7",
-      "type": "image",
-      "file": "backgrounds/bg-07.webp",
-      "thumbnail": "backgrounds/bg-07.webp",
-      "width": 141,
-      "height": 141,
-      "source": "backgrounds/Asset 7.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-08",
-      "name": "Forest 8",
-      "type": "image",
-      "file": "backgrounds/bg-08.webp",
-      "thumbnail": "backgrounds/bg-08.webp",
-      "width": 141,
-      "height": 141,
-      "source": "backgrounds/Asset 8.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-09",
-      "name": "Forest 9",
-      "type": "image",
-      "file": "backgrounds/bg-09.webp",
-      "thumbnail": "backgrounds/bg-09.webp",
-      "width": 142,
-      "height": 142,
-      "source": "backgrounds/Asset 9.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-10",
-      "name": "Forest 10",
-      "type": "image",
-      "file": "backgrounds/bg-10.webp",
-      "thumbnail": "backgrounds/bg-10.webp",
-      "width": 142,
-      "height": 142,
-      "source": "backgrounds/Asset 10.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-11",
-      "name": "Forest 11",
-      "type": "image",
-      "file": "backgrounds/bg-11.webp",
-      "thumbnail": "backgrounds/bg-11.webp",
-      "width": 142,
-      "height": 142,
-      "source": "backgrounds/Asset 11.png"
-    },
-    {
-      "base": "#fbf7ef",
-      "id": "bg-12",
-      "name": "Forest 12",
-      "type": "image",
-      "file": "backgrounds/bg-12.webp",
-      "thumbnail": "backgrounds/bg-12.webp",
-      "width": 142,
-      "height": 142,
-      "source": "backgrounds/Asset 12.png"
-    }
-  ],
-  "solidColors": [
-    "#d9e3cc",
-    "#f6e7c8",
-    "#f7d6d0",
-    "#cfe3f2",
-    "#e4d9f2",
-    "#ffffff",
-    "#2b2d3a",
-    "#1a1a1a"
   ]
 }

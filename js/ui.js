@@ -3,22 +3,20 @@
  * direct dragging on the preview, finishing step (name + export), dialogs.
  */
 import { icons } from './icons.js';
-import { renderScene, fitName, decorateFeatures, featureTransform, SVG_NS } from './renderer.js';
-import { FEATURES, RANDOMIZABLE, defaultState, identityTransform } from './state.js';
+import { renderScene, fitName, decorateFeatures, featureTransform, clampFeature, SVG_NS } from './renderer.js';
+import { FEATURES, RANDOMIZABLE, FEATURE_LIMITS, defaultState, identityTransform } from './state.js';
 import { randomize, suggestName } from './random.js';
 import { exportPNG, safeFilename, downloadBlob, canShareFile, shareFile } from './export.js';
 
 /** Category definitions — order is the order shown in the UI. */
 export const CATEGORIES = [
+  { key: 'color', label: 'Color', title: 'Choose a color', kind: 'color' },
   { key: 'head', label: 'Head', title: 'Pick a head', kind: 'asset', thumb: 'fit' },
   { key: 'body', label: 'Body', title: 'Pick a body', kind: 'asset', thumb: 'fit' },
   { key: 'eyes', label: 'Eyes', title: 'Pick some eyes', kind: 'feature' },
   { key: 'mouth', label: 'Mouth', title: 'Pick a mouth', kind: 'feature' },
-  { key: 'nose', label: 'Nose', title: 'Pick a nose', kind: 'feature' },
-  { key: 'color', label: 'Color', title: 'Choose a color', kind: 'color' },
   { key: 'number', label: 'Number', title: 'Magic number', kind: 'number' },
   { key: 'zodiac', label: 'Zodiac', title: 'Zodiac sign', kind: 'zodiac' },
-  { key: 'background', label: 'Scene', title: 'Background', kind: 'background' },
   { key: 'name', label: 'Name', title: 'Name & export', kind: 'finish' }
 ];
 
@@ -40,7 +38,7 @@ export class App {
   constructor(lib, store) {
     this.lib = lib;
     this.store = store;
-    this.tab = 'head';
+    this.tab = CATEGORIES[0].key; // Color first
     this.panelKey = '';
     this.scene = null;
     this.drag = null;
@@ -90,7 +88,7 @@ export class App {
   }
 
   /**
-   * Draw the preview. If some parts (eyes, mouths, backgrounds load on demand) are not
+   * Draw the preview. If some parts (eyes and mouths load on demand) are not
    * cached yet, keep the current picture until they arrive — no half-drawn characters.
    * `this.idle` always resolves once the latest state is on screen (used by export/tests).
    */
@@ -131,7 +129,7 @@ export class App {
     if (!prev || meta.drag) return;
     const s = this.store.state;
     const changed = [];
-    for (const k of ['head', 'body', 'eyes', 'mouth', 'nose', 'background']) if (prev[k] !== s[k]) changed.push(k);
+    for (const k of ['head', 'body', 'eyes', 'mouth']) if (prev[k] !== s[k]) changed.push(k);
     if (prev.number !== s.number) changed.push('number');
     if (prev.zodiac !== s.zodiac) changed.push('zodiac');
     if (prev.name !== s.name && !meta.typing) changed.push('name');
@@ -208,7 +206,7 @@ export class App {
     const cat = CATEGORIES.find(c => c.key === this.tab);
     const s = this.store.state;
     // Rebuild only when what thumbnails *look like* changes; otherwise just patch.
-    const key = [cat.key, s.color, cat.key === 'color' ? `${s.head}` : '', cat.key === 'background' ? s.background === 'solid' : ''].join('|');
+    const key = [cat.key, s.color, cat.key === 'color' ? `${s.head}` : ''].join('|');
     if (key !== this.panelKey) {
       this.panelKey = key;
       const scroller = this.el.panel;
@@ -281,21 +279,9 @@ export class App {
       }
     } else if (cat.kind === 'zodiac') {
       for (const z of this.lib.list('zodiac')) add(z.id, z.name, this.thumb(z.file, roles, false), 'tile-zodiac', z.dates);
-    } else if (cat.kind === 'background') {
-      for (const b of this.lib.list('background')) {
-        let art;
-        if (b.type === 'transparent') art = h('span', { class: 'bg-art bg-checker' });
-        else if (b.type === 'solid') { art = h('span', { class: 'bg-art bg-solid' }); }
-        else if (b.type === 'image') {
-          art = h('img', { class: 'bg-art bg-img', src: `assets/${b.thumbnail || b.file}`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', style: `background:${b.base || '#fff'}` });
-        }
-        else art = this.thumb(b.file, roles, false, b.thumbnail, true);
-        add(b.id, b.name, art, 'tile-bg');
-      }
     }
     wrap.appendChild(grid);
 
-    if (cat.kind === 'background' && s.background === 'solid') wrap.appendChild(this.buildSolidPicker());
     if (cat.kind === 'feature') wrap.appendChild(this.buildAdjust(cat.key));
     return wrap;
   }
@@ -325,10 +311,6 @@ export class App {
       lock.innerHTML = `${locked ? icons.lock : icons.unlock}<span>${locked ? 'Locked' : 'Lock'}</span>`;
       lock.title = locked ? 'Unlock: Randomize may change this' : 'Lock: keep this when randomizing';
     }
-    p.querySelectorAll('.bg-solid').forEach(e => e.style.setProperty('--solid', s.bgColor));
-    p.querySelectorAll('.swatch').forEach(sw => sw.classList.toggle('is-selected', !!sw.dataset.color && sw.dataset.color.toLowerCase() === s.bgColor.toLowerCase()));
-    const solidCustom = p.querySelector('.swatch-custom input');
-    if (solidCustom) solidCustom.value = toHex6(s.bgColor);
     if (cat.kind === 'feature') {
       const t = s.transforms[cat.key];
       const modified = JSON.stringify(t) !== JSON.stringify(identityTransform());
@@ -336,6 +318,10 @@ export class App {
       if (reset) reset.disabled = !modified;
       const flip = p.querySelector('[data-adjust="flip"]');
       if (flip) flip.setAttribute('aria-pressed', t.f);
+      const slider = p.querySelector('.size-slider input');
+      if (slider && document.activeElement !== slider) slider.value = scaleToSlider(t.s);
+      const out = p.querySelector('.size-slider output');
+      if (out) out.textContent = `${Math.round(t.s * 100)}%`;
       const hasArt = !!this.lib.get(cat.key, s[cat.key])?.file;
       p.querySelector('.adjust')?.classList.toggle('is-disabled', !hasArt);
       p.querySelector('.adjust-badge')?.toggleAttribute('hidden', !modified);
@@ -392,22 +378,6 @@ export class App {
     });
   }
 
-  buildSolidPicker() {
-    const box = h('div', { class: 'solid-picker' }, '<h3>Solid color</h3>');
-    const row = h('div', { class: 'swatches' });
-    for (const c of this.lib.manifest.solidColors || []) {
-      const b = h('button', { class: 'swatch', type: 'button', 'data-color': c, 'aria-label': `Background ${c}`, style: `--c:${c}` });
-      b.addEventListener('click', () => this.store.commit(d => { d.bgColor = c; }));
-      row.appendChild(b);
-    }
-    const custom = h('label', { class: 'swatch swatch-custom', title: 'Custom color', 'data-color': '' }, `${icons.color}<input type="color" aria-label="Custom background color">`);
-    const input = custom.querySelector('input');
-    input.addEventListener('input', () => this.store.commit(d => { d.bgColor = input.value; }, { coalesce: 'bgcolor' }));
-    row.appendChild(custom);
-    box.appendChild(row);
-    return box;
-  }
-
   buildAdjust(slot) {
     const open = this.store.prefs.adjustOpen;
     const box = h('div', { class: `adjust${open ? ' is-open' : ''}` });
@@ -425,7 +395,7 @@ export class App {
     const body = h('div', { class: 'adjust-body' });
     const btn = (action, icon, label, cls = '') => {
       const b = h('button', { class: `pad-btn ${cls}`, type: 'button', 'data-adjust': action, 'aria-label': label, title: label }, icon);
-      this.bindRepeat(b, () => this.adjust(slot, action), !['flip', 'reset'].includes(action));
+      this.bindRepeat(b, (n) => this.adjust(slot, action, n), !['flip', 'reset'].includes(action));
       return b;
     };
     const dpad = h('div', { class: 'dpad' });
@@ -439,44 +409,61 @@ export class App {
       pair('Rotate', btn('ccw', icons.rotateCCW, 'Rotate counter-clockwise'), btn('cw', icons.rotateCW, 'Rotate clockwise')),
       pair('Flip · Reset', btn('flip', icons.flip, 'Flip horizontally'), btn('reset', icons.reset, `Reset ${slot}`))
     );
-    body.append(dpad, tools);
+    // Size slider: logarithmic so 0.1× … 8× is equally easy to dial in both directions
+    const size = h('label', { class: 'size-slider' },
+      `<span class="tool-label">Size</span><input type="range" min="0" max="1000" step="1" aria-label="${slot} size"><output>100%</output>`);
+    const range = size.querySelector('input');
+    range.value = scaleToSlider(this.store.state.transforms[slot].s);
+    range.addEventListener('input', () => {
+      const v = sliderToScale(Number(range.value));
+      this.store.commit(d => { d.transforms[slot] = clampFeature(this.lib, d, slot, { ...d.transforms[slot], s: v }); }, { coalesce: `size-${slot}`, meta: { drag: true } });
+    });
+    body.append(dpad, tools, size);
     box.appendChild(body);
-    box.appendChild(h('p', { class: 'hint' }, `${icons.sparkle}<span>Tip: drag the ${slot} right on your Shroomie.</span>`));
+    box.appendChild(h('p', { class: 'hint' }, `${icons.sparkle}<span>Tip: drag the ${slot} anywhere on your Shroomie — even off the head.</span>`));
     return box;
   }
 
-  /** Press = act once; hold = repeat (one undo step per hold). */
+  /**
+   * Press = act once; hold = repeat, speeding up the longer it is held (one undo step per hold).
+   * `fn(n)` receives the repeat count so steps can grow too.
+   */
   bindRepeat(button, fn, repeat) {
-    let timer = null, interval = null;
-    const stop = () => { clearTimeout(timer); clearInterval(interval); timer = interval = null; };
+    let timer = null, n = 0;
+    const stop = () => { clearTimeout(timer); timer = null; n = 0; };
+    const tick = () => { fn(++n); timer = setTimeout(tick, Math.max(25, 90 - n * 4)); };
     button.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || button.disabled) return;
       e.preventDefault();
-      fn();
-      if (repeat) timer = setTimeout(() => { interval = setInterval(fn, 60); }, 380);
+      fn(0);
+      if (repeat) timer = setTimeout(tick, 350);
     });
     ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => button.addEventListener(ev, stop));
-    button.addEventListener('click', (e) => { if (e.detail === 0) fn(); }); // keyboard activation
+    button.addEventListener('click', (e) => { if (e.detail === 0) fn(0); }); // keyboard activation
     button.addEventListener('contextmenu', e => e.preventDefault());
   }
 
-  adjust(slot, action) {
+  /** n = how long the button has been held (repeat count): steps grow up to 4× while holding. */
+  adjust(slot, action, n = 0) {
     if (!this.lib.get(slot, this.store.state[slot])?.file) return;
+    const boost = Math.min(4, 1 + n / 8);
     this.store.commit(d => {
-      const t = d.transforms[slot];
+      let t = { ...d.transforms[slot] };
       switch (action) {
-        case 'up': t.y -= MOVE_STEP; break;
-        case 'down': t.y += MOVE_STEP; break;
-        case 'left': t.x -= MOVE_STEP; break;
-        case 'right': t.x += MOVE_STEP; break;
-        case 'bigger': t.s = Math.min(4, t.s * SCALE_STEP); break;
-        case 'smaller': t.s = Math.max(0.25, t.s / SCALE_STEP); break;
+        case 'up': t.y -= MOVE_STEP * boost; break;
+        case 'down': t.y += MOVE_STEP * boost; break;
+        case 'left': t.x -= MOVE_STEP * boost; break;
+        case 'right': t.x += MOVE_STEP * boost; break;
+        case 'bigger': t.s *= SCALE_STEP ** boost; break;
+        case 'smaller': t.s /= SCALE_STEP ** boost; break;
         case 'cw': t.r = wrapDeg(t.r + ROTATE_STEP); break;
         case 'ccw': t.r = wrapDeg(t.r - ROTATE_STEP); break;
         case 'flip': t.f = !t.f; break;
-        case 'reset': d.transforms[slot] = identityTransform(); break;
+        case 'reset': t = identityTransform(); break;
       }
-      for (const k of ['x', 'y', 's', 'r']) if (d.transforms[slot][k] !== undefined) d.transforms[slot][k] = Math.round(d.transforms[slot][k] * 1000) / 1000;
+      t = clampFeature(this.lib, d, slot, t); // free placement; centre stays inside the square
+      for (const k of ['x', 'y', 's', 'r']) t[k] = Math.round(t[k] * 1000) / 1000;
+      d.transforms[slot] = t;
     }, { coalesce: ['flip', 'reset'].includes(action) ? null : `adjust-${slot}-${action}`, meta: { drag: true } });
   }
 
@@ -543,7 +530,7 @@ export class App {
       if (!g || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const slot = g.dataset.feature;
       e.preventDefault();
-      const headGroup = this.scene.querySelector('[data-head]');
+      const headGroup = this.scene.querySelector('[data-features]'); // features live in head coordinates
       const inv = headGroup.getScreenCTM()?.inverse();
       if (!inv) return;
       const toLocal = (ev) => new DOMPoint(ev.clientX, ev.clientY).matrixTransform(inv);
@@ -563,8 +550,7 @@ export class App {
       if (!d.moved && Math.hypot(e.clientX - d.sx, e.clientY - d.sy) < 4) return;
       d.moved = true;
       const p = d.toLocal(e);
-      d.t = { ...d.t0, x: round1(d.t0.x + p.x - d.start.x), y: round1(d.t0.y + p.y - d.start.y) };
-      d.t.x = clamp(d.t.x, -150, 150); d.t.y = clamp(d.t.y, -150, 150);
+      d.t = clampFeature(this.lib, this.store.state, d.slot, { ...d.t0, x: round1(d.t0.x + p.x - d.start.x), y: round1(d.t0.y + p.y - d.start.y) });
       d.g.setAttribute('transform', featureTransform(this.lib, this.store.state, d.slot, d.t));
     });
     const end = (e) => {
@@ -645,11 +631,11 @@ export class App {
     $('.export-title', dlg).textContent = s.name.trim() ? `${s.name.trim()} is ready!` : 'Your Shroomie is ready!';
     if (!dlg.open) dlg.showModal();
     try {
-      await this.idle; // the selected background / parts must be on screen first
+      await this.idle; // every selected part must be on screen first
       const { blob } = await exportPNG(this.scene, 2048);
       this.exportResult = { blob, filename };
       const url = URL.createObjectURL(blob);
-      const isTransparent = this.lib.get('background', s.background)?.type === 'transparent';
+      const isTransparent = !this.lib.manifest.layout.canvasColor;
       body.innerHTML = `<figure class="export-figure${isTransparent ? ' is-transparent' : ''}"><img alt="Exported Shroomie" src="${url}"></figure>
         <p class="export-meta">${esc(filename)} · 2048 × 2048 · ${(blob.size / 1024).toFixed(0)} KB${isTransparent ? ' · transparent' : ''}</p>`;
       const dl = h('button', { class: 'btn btn-primary btn-lg', type: 'button' }, `${icons.download}<span>Download</span>`);
@@ -700,9 +686,11 @@ export class App {
 
 /* ------------------------------------------------------------ helpers */
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const round1 = v => Math.round(v * 10) / 10;
 const wrapDeg = d => ((d + 540) % 360) - 180;
+const LOG_RANGE = Math.log(FEATURE_LIMITS.maxScale / FEATURE_LIMITS.minScale);
+const scaleToSlider = s => Math.round(Math.log(s / FEATURE_LIMITS.minScale) / LOG_RANGE * 1000);
+const sliderToScale = v => Math.round(FEATURE_LIMITS.minScale * Math.exp(v / 1000 * LOG_RANGE) * 1000) / 1000;
 function toHex6(c) {
   if (/^#[0-9a-f]{3}$/i.test(c)) return '#' + c.slice(1).split('').map(x => x + x).join('');
   return c.slice(0, 7);
