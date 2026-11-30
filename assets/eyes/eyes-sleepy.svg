@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 140">
+  <title>Sleepy</title>
+  <path d="M71 66 Q95 86 119 66" fill="none" stroke="#2a2321" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><path d="M81 80 L77 92 M109 80 L113 92" fill="none" stroke="#2a2321" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M181 66 Q205 86 229 66" fill="none" stroke="#2a2321" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><path d="M191 80 L187 92 M219 80 L223 92" fill="none" stroke="#2a2321" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

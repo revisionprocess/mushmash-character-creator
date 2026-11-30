@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Stomper</title>
+  <ellipse class="mm-shade" fill="#b8302a" cx="415" cy="830" rx="78" ry="38" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse class="mm-shade" fill="#b8302a" cx="585" cy="830" rx="78" ry="38" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse class="mm-primary" fill="#e8453c" cx="335" cy="660" rx="48" ry="62" transform="rotate(25 335 660)" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse class="mm-primary" fill="#e8453c" cx="665" cy="660" rx="48" ry="62" transform="rotate(-25 665 660)" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse class="mm-primary" fill="#e8453c" cx="500" cy="680" rx="155" ry="150" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse class="mm-skin" fill="#fde6c8" cx="500" cy="705" rx="92" ry="88" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M470 770 L470 800 M530 770 L530 800" fill="none" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

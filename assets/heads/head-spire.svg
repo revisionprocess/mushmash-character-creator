@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Spire</title>
+  <rect class="mm-skin" fill="#fde6c8" x="392" y="360" width="216" height="245" rx="80" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M290 432 C292 320 360 165 500 105 C640 165 708 320 710 432 C710 455 680 462 650 455 C600 445 400 445 350 455 C320 462 290 455 290 432 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-shade" stroke="#b8302a" d="M430 180 C405 260 395 350 398 436" fill="none" stroke-width="16" stroke-linecap="round"/>
+  <path class="mm-shade" stroke="#b8302a" d="M500 120 C495 220 495 340 500 436" fill="none" stroke-width="16" stroke-linecap="round"/>
+  <path class="mm-shade" stroke="#b8302a" d="M570 180 C595 260 605 350 602 436" fill="none" stroke-width="16" stroke-linecap="round"/>
+  <path d="M290 432 C292 320 360 165 500 105 C640 165 708 320 710 432 C710 455 680 462 650 455 C600 445 400 445 350 455 C320 462 290 455 290 432 Z" fill="none" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="500" cy="96" r="22" fill="#fff3df" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 140">
+  <title>Dots</title>
+  <ellipse cx="95" cy="70" rx="15" ry="21" fill="#2a2321"/>
+  <ellipse cx="205" cy="70" rx="15" ry="21" fill="#2a2321"/>
+</svg>

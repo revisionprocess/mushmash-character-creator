@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Puffball</title>
+  <circle class="mm-skin" fill="#fde6c8" cx="500" cy="470" r="135" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M318 378 C318 250 405 190 500 190 C595 190 682 250 682 378 C682 402 650 410 620 404 C580 396 540 393 500 393 C460 393 420 396 380 404 C350 410 318 402 318 378 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="410" cy="300" r="16" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="470" cy="250" r="12" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="545" cy="268" r="20" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="610" cy="320" r="14" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="480" cy="345" r="13" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="380" cy="360" r="10" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="590" cy="370" r="10" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

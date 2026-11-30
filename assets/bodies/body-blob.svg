@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Blob</title>
+  <path class="mm-primary" fill="#e8453c" d="M300 820 C300 700 380 560 500 560 C620 560 700 700 700 820 C745 826 748 862 705 864 L295 864 C252 862 255 826 300 820 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-shade" fill="#b8302a" d="M330 864 C330 890 300 896 298 864 M650 864 C652 902 690 902 690 864" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M330 690 C300 700 280 720 270 745 C290 752 320 742 342 724 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M670 690 C700 700 720 720 730 745 C710 752 680 742 658 724 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-highlight" stroke="#ff8a7e" d="M365 760 C370 715 390 680 415 655" fill="none" stroke-width="14" stroke-linecap="round"/>
+  <circle cx="590" cy="780" r="14" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="420" cy="815" r="10" fill="#fff3df" stroke="#2a2321" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Meadow</title>
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bfe6f5"/><stop offset="1" stop-color="#eaf7e4"/></linearGradient></defs>
+  <rect width="1000" height="1000" fill="url(#sky)"/>
+  <circle cx="820" cy="190" r="70" fill="#fff6c8"/>
+  <path d="M120 230 Q160 190 210 220 Q250 190 290 230 Q300 260 260 262 L150 262 Q100 260 120 230 Z" fill="#ffffff"/>
+  <path d="M0 690 C180 610 330 640 480 690 C640 740 820 640 1000 660 V1000 H0 Z" fill="#a9d98a"/>
+  <path d="M0 790 C200 740 380 760 560 800 C740 840 880 780 1000 790 V1000 H0 Z" fill="#7cc46b"/>
+  <g transform="translate(120 720) scale(1.2)"><rect x="-12" y="-6" width="24" height="40" rx="10" fill="#fff3df" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-36 0 C-36 -30 -18 -44 0 -44 C18 -44 36 -30 36 0 Z" fill="#e8453c" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-12" cy="-22" r="6" fill="#fff3df"/></g><g transform="translate(880 760) scale(1)"><rect x="-12" y="-6" width="24" height="40" rx="10" fill="#fff3df" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-36 0 C-36 -30 -18 -44 0 -44 C18 -44 36 -30 36 0 Z" fill="#3a8fd9" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-12" cy="-22" r="6" fill="#fff3df"/></g><g transform="translate(820 800) scale(0.8)"><rect x="-12" y="-6" width="24" height="40" rx="10" fill="#fff3df" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-36 0 C-36 -30 -18 -44 0 -44 C18 -44 36 -30 36 0 Z" fill="#f5c23a" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-12" cy="-22" r="6" fill="#fff3df"/></g><g transform="translate(190 790) scale(0.7)"><rect x="-12" y="-6" width="24" height="40" rx="10" fill="#fff3df" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><path d="M-36 0 C-36 -30 -18 -44 0 -44 C18 -44 36 -30 36 0 Z" fill="#3fb54f" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="-12" cy="-22" r="6" fill="#fff3df"/></g>
+  <path d="M60 900 l10 -24 l10 24 M300 940 l10 -24 l10 24 M700 920 l10 -24 l10 24 M900 950 l10 -24 l10 24" stroke="#4f9a47" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

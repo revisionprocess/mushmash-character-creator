@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 140">
+  <title>Dizzy</title>
+  <path d="M77 52 L113 88 M113 52 L77 88" fill="none" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M187 52 L223 88 M223 52 L187 88" fill="none" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

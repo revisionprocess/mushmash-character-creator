@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 120">
+  <title>Chomp</title>
+  <path d="M36 34 Q100 20 164 34 Q160 108 100 110 Q40 108 36 34 Z" fill="#5a2228"/>
+  <path d="M42 36 L56 58 L70 32 L84 58 L100 30 L116 58 L130 32 L144 58 L158 36 Z" fill="#fff" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M58 98 L72 80 L86 104 L100 80 L114 104 L128 80 L142 98 Z" fill="#fff" stroke="#2a2321" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M36 34 Q100 20 164 34 Q160 108 100 110 Q40 108 36 34 Z" fill="none" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

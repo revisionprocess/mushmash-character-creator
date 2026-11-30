@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>Virgo</title>
+  <path d="M14 30 V78 M14 38 C14 22 34 22 34 38 V78 M34 38 C34 22 54 22 54 38 V76 M54 52 C66 40 84 48 78 64 C72 78 58 78 54 76 M54 76 C60 86 72 90 84 86" fill="none" stroke="currentColor" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Classic Dome</title>
+  <rect class="mm-skin" fill="#fde6c8" x="385" y="330" width="230" height="260" rx="85" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M235 410 C235 245 350 150 500 150 C650 150 765 245 765 410 C765 438 735 448 700 440 C640 428 570 424 500 424 C430 424 360 428 300 440 C265 448 235 438 235 410 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-highlight" stroke="#ff8a7e" d="M300 330 C300 260 350 210 410 195" fill="none" stroke-width="18" stroke-linecap="round"/>
+  <ellipse cx="400" cy="275" rx="58" ry="38" transform="rotate(-18 400 275)" fill="#fff3df" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <ellipse cx="600" cy="245" rx="44" ry="30" transform="rotate(12 600 245)" fill="#fff3df" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="672" cy="345" r="26" fill="#fff3df" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="510" cy="352" r="18" fill="#fff3df" stroke="#2a2321" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

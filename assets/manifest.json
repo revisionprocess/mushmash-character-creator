@@ -1,0 +1,105 @@
+{
+  "version": 1,
+  "canvas": { "size": 1000 },
+
+  "layout": {
+    "character": { "x": 0, "y": 0, "scale": 1 },
+    "magicNumber": { "x": 112, "y": 112, "r": 68 },
+    "zodiac": { "x": 888, "y": 112, "r": 68 },
+    "name": { "y": 928, "maxWidth": 760, "fontSize": 66, "minFontSize": 30 }
+  },
+
+  "defaults": {
+    "head": "head-dome",
+    "body": "body-sprout",
+    "eyes": "eyes-dots",
+    "mouth": "mouth-smile",
+    "nose": "none",
+    "color": "red",
+    "number": 3,
+    "zodiac": "leo",
+    "background": "solid",
+    "bgColor": "#d9e3cc"
+  },
+
+  "heads": [
+    { "id": "head-dome", "name": "Classic Dome", "file": "heads/head-dome.svg",
+      "anchors": { "neck": [500, 582], "eyes": [500, 470], "nose": [500, 508], "mouth": [500, 540] } },
+    { "id": "head-toadstool", "name": "Toadstool", "file": "heads/head-toadstool.svg",
+      "anchors": { "neck": [500, 595], "eyes": [500, 470], "nose": [500, 510], "mouth": [500, 548] } },
+    { "id": "head-spire", "name": "Spire", "file": "heads/head-spire.svg",
+      "anchors": { "neck": [500, 596], "eyes": [500, 500], "nose": [500, 535], "mouth": [500, 565] }, "featureScale": 0.92 },
+    { "id": "head-drippy", "name": "Drippy", "file": "heads/head-drippy.svg",
+      "anchors": { "neck": [500, 612], "eyes": [500, 524], "nose": [500, 555], "mouth": [500, 586] } },
+    { "id": "head-puffball", "name": "Puffball", "file": "heads/head-puffball.svg",
+      "anchors": { "neck": [500, 590], "eyes": [500, 465], "nose": [500, 502], "mouth": [500, 538] } }
+  ],
+
+  "bodies": [
+    { "id": "body-sprout", "name": "Sprout", "file": "bodies/body-sprout.svg", "anchors": { "neck": [500, 565] } },
+    { "id": "body-stomper", "name": "Stomper", "file": "bodies/body-stomper.svg", "anchors": { "neck": [500, 572] } },
+    { "id": "body-crawler", "name": "Crawler", "file": "bodies/body-crawler.svg", "anchors": { "neck": [500, 585] } },
+    { "id": "body-noodle", "name": "Noodle", "file": "bodies/body-noodle.svg", "anchors": { "neck": [500, 565] } },
+    { "id": "body-blob", "name": "Blob", "file": "bodies/body-blob.svg", "anchors": { "neck": [500, 585] } }
+  ],
+
+  "eyes": [
+    { "id": "eyes-dots", "name": "Dots", "file": "eyes/eyes-dots.svg" },
+    { "id": "eyes-shiny", "name": "Shiny", "file": "eyes/eyes-shiny.svg" },
+    { "id": "eyes-happy", "name": "Happy", "file": "eyes/eyes-happy.svg" },
+    { "id": "eyes-sleepy", "name": "Sleepy", "file": "eyes/eyes-sleepy.svg" },
+    { "id": "eyes-googly", "name": "Googly", "file": "eyes/eyes-googly.svg", "defaultScale": 0.95 },
+    { "id": "eyes-grumpy", "name": "Grumpy", "file": "eyes/eyes-grumpy.svg" },
+    { "id": "eyes-wink", "name": "Wink", "file": "eyes/eyes-wink.svg" },
+    { "id": "eyes-stars", "name": "Starry", "file": "eyes/eyes-stars.svg" },
+    { "id": "eyes-dizzy", "name": "Dizzy", "file": "eyes/eyes-dizzy.svg" },
+    { "id": "eyes-cyclops", "name": "Cyclops", "file": "eyes/eyes-cyclops.svg", "defaultOffset": [0, -4] }
+  ],
+
+  "mouths": [
+    { "id": "mouth-smile", "name": "Smile", "file": "mouths/mouth-smile.svg" },
+    { "id": "mouth-grin", "name": "Grin", "file": "mouths/mouth-grin.svg", "defaultScale": 0.8, "defaultOffset": [0, 4] },
+    { "id": "mouth-oh", "name": "Oh", "file": "mouths/mouth-oh.svg" },
+    { "id": "mouth-flat", "name": "Flat", "file": "mouths/mouth-flat.svg" },
+    { "id": "mouth-frown", "name": "Frown", "file": "mouths/mouth-frown.svg" },
+    { "id": "mouth-tongue", "name": "Tongue", "file": "mouths/mouth-tongue.svg" },
+    { "id": "mouth-fangs", "name": "Fangs", "file": "mouths/mouth-fangs.svg" },
+    { "id": "mouth-wavy", "name": "Wobbly", "file": "mouths/mouth-wavy.svg" },
+    { "id": "mouth-cat", "name": "Kitty", "file": "mouths/mouth-cat.svg" },
+    { "id": "mouth-chomp", "name": "Chomp", "file": "mouths/mouth-chomp.svg", "defaultScale": 0.75, "defaultOffset": [0, 6] }
+  ],
+
+  "noses": [
+    { "id": "none", "name": "No Nose", "file": null },
+    { "id": "nose-dot", "name": "Dot", "file": "noses/nose-dot.svg" },
+    { "id": "nose-button", "name": "Button", "file": "noses/nose-button.svg" },
+    { "id": "nose-pointy", "name": "Pointy", "file": "noses/nose-pointy.svg" }
+  ],
+
+  "magicNumbers": [1, 2, 3, 4, 5, 6],
+
+  "zodiac": [
+    { "id": "aries", "name": "Aries", "dates": "Mar 21 – Apr 19", "file": "zodiac/aries.svg" },
+    { "id": "taurus", "name": "Taurus", "dates": "Apr 20 – May 20", "file": "zodiac/taurus.svg" },
+    { "id": "gemini", "name": "Gemini", "dates": "May 21 – Jun 20", "file": "zodiac/gemini.svg" },
+    { "id": "cancer", "name": "Cancer", "dates": "Jun 21 – Jul 22", "file": "zodiac/cancer.svg" },
+    { "id": "leo", "name": "Leo", "dates": "Jul 23 – Aug 22", "file": "zodiac/leo.svg" },
+    { "id": "virgo", "name": "Virgo", "dates": "Aug 23 – Sep 22", "file": "zodiac/virgo.svg" },
+    { "id": "libra", "name": "Libra", "dates": "Sep 23 – Oct 22", "file": "zodiac/libra.svg" },
+    { "id": "scorpio", "name": "Scorpio", "dates": "Oct 23 – Nov 21", "file": "zodiac/scorpio.svg" },
+    { "id": "sagittarius", "name": "Sagittarius", "dates": "Nov 22 – Dec 21", "file": "zodiac/sagittarius.svg" },
+    { "id": "capricorn", "name": "Capricorn", "dates": "Dec 22 – Jan 19", "file": "zodiac/capricorn.svg" },
+    { "id": "aquarius", "name": "Aquarius", "dates": "Jan 20 – Feb 18", "file": "zodiac/aquarius.svg" },
+    { "id": "pisces", "name": "Pisces", "dates": "Feb 19 – Mar 20", "file": "zodiac/pisces.svg" }
+  ],
+
+  "backgrounds": [
+    { "id": "transparent", "name": "Transparent", "type": "transparent", "randomizable": false },
+    { "id": "solid", "name": "Solid Color", "type": "solid" },
+    { "id": "bg-grid", "name": "Graph Paper", "type": "svg", "file": "backgrounds/bg-grid.svg" },
+    { "id": "bg-meadow", "name": "Meadow", "type": "svg", "file": "backgrounds/bg-meadow.svg" },
+    { "id": "bg-night", "name": "Starry Night", "type": "svg", "file": "backgrounds/bg-night.svg" }
+  ],
+
+  "solidColors": ["#d9e3cc", "#f6e7c8", "#f7d6d0", "#cfe3f2", "#e4d9f2", "#ffffff", "#2b2d3a", "#1a1a1a"]
+}

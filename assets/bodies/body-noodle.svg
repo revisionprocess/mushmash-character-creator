@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Noodle</title>
+  <path d="M465 720 C455 780 430 820 395 858 M535 720 C545 780 570 820 605 858" fill="none" stroke="#2a2321" stroke-width="40" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" stroke="#e8453c" d="M465 720 C455 780 430 820 395 858 M535 720 C545 780 570 820 605 858" fill="none" stroke-width="22" stroke-linecap="round"/>
+  <path d="M440 600 C380 620 330 600 300 550 C290 530 296 510 312 506 M560 600 C620 640 650 690 668 740 C676 762 696 766 708 754" fill="none" stroke="#2a2321" stroke-width="36" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" stroke="#e8453c" d="M440 600 C380 620 330 600 300 550 C290 530 296 510 312 506 M560 600 C620 640 650 690 668 740 C676 762 696 766 708 754" fill="none" stroke-width="18" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M440 545 C430 600 425 660 432 712 C440 742 560 742 568 712 C575 660 570 600 560 545 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-shade" stroke="#b8302a" d="M436 690 C470 702 530 702 564 690" fill="none" stroke-width="12" stroke-linecap="round"/>
+</svg>

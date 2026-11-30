@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1000">
+  <title>Sprout</title>
+  <path class="mm-shade" fill="#b8302a" d="M432 735 C428 790 430 822 446 836 C470 848 492 836 492 815 L494 748 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-shade" fill="#b8302a" d="M568 735 C572 790 570 822 554 836 C530 848 508 836 508 815 L506 748 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M425 598 C385 636 348 658 312 676 C328 702 372 704 410 682 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M575 598 C615 636 652 658 688 676 C672 702 628 704 590 682 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-primary" fill="#e8453c" d="M425 540 C415 620 400 690 392 742 C392 776 608 776 608 742 C600 690 585 620 575 540 Z" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+  <path class="mm-highlight" stroke="#ff8a7e" d="M440 600 C432 650 425 690 422 725" fill="none" stroke-width="14" stroke-linecap="round"/>
+</svg>
