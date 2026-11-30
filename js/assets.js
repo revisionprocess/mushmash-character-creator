@@ -24,13 +24,65 @@ export const SLOT_TO_LIST = {
 
 let uid = 0;
 const templates = new Map(); // file path -> { text, viewBox:[x,y,w,h] }
+const pending = new Map();   // file path -> Promise (in-flight loads, shared)
+const images = new Map();    // raster file path -> data: URL (inlined so PNG export can see it)
+const failed = new Set();
+
+/** Categories fetched at start-up (small, always needed). Eyes, mouths and backgrounds load on demand. */
+const EAGER = ['heads', 'bodies', 'noses', 'zodiac'];
 
 export class Library {
   constructor(manifest, palette) {
     this.manifest = manifest;
     this.palette = palette;
     this.colors = palette.colors;
+    this.colorMaps = new Map(); // file -> { '#cbccce': 'primary', ... }
+    for (const key of Object.values(SLOT_TO_LIST)) {
+      for (const a of manifest[key] || []) if (a.file && a.colors) this.colorMaps.set(a.file, normalizeMap(a.colors));
+    }
   }
+
+  isLoaded(file) { return !file || templates.has(file) || images.has(file) || failed.has(file); }
+
+  /** Load one asset file (SVG template or raster image). Shared promise; never rejects. */
+  load(file) {
+    if (this.isLoaded(file)) return Promise.resolve();
+    if (pending.has(file)) return pending.get(file);
+    const isImage = /\.(webp|avif|png|jpe?g)$/i.test(file);
+    const p = (async () => {
+      try {
+        const res = await fetch(ASSET_ROOT + file);
+        if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
+        if (isImage) images.set(file, await blobToDataURL(await res.blob()));
+        else templates.set(file, prepareTemplate(await res.text(), this.colorMaps.get(file)));
+      } catch (err) {
+        failed.add(file);
+        console.warn(`[MushMash] Could not load asset "${file}":`, err.message);
+      } finally {
+        pending.delete(file);
+      }
+    })();
+    pending.set(file, p);
+    return p;
+  }
+
+  /** Files a character state needs on screen. */
+  filesFor(state) {
+    const files = [];
+    for (const slot of ['head', 'body', 'eyes', 'mouth', 'nose', 'zodiac', 'background']) {
+      const f = this.get(slot, state[slot])?.file;
+      if (f) files.push(f);
+    }
+    return files;
+  }
+
+  /** null when everything for `state` is ready, otherwise a promise that resolves when it is. */
+  ensure(state) {
+    const missing = this.filesFor(state).filter(f => !this.isLoaded(f));
+    return missing.length ? Promise.all(missing.map(f => this.load(f))) : null;
+  }
+
+  image(file) { return images.get(file) || null; }
 
   list(slot) { return this.manifest[SLOT_TO_LIST[slot]] || []; }
   get(slot, id) { return this.list(slot).find(a => a.id === id) || null; }
@@ -58,26 +110,12 @@ export async function loadLibrary(onProgress) {
     fetchJSON(ASSET_ROOT + 'manifest.json'),
     fetchJSON(ASSET_ROOT + 'palette.json')
   ]);
-  const files = new Set();
-  for (const key of Object.values(SLOT_TO_LIST)) {
-    for (const a of manifest[key] || []) if (a.file) files.add(a.file);
-  }
-  let done = 0;
-  const failures = [];
-  await Promise.all([...files].map(async (file) => {
-    try {
-      const res = await fetch(ASSET_ROOT + file);
-      if (!res.ok) throw new Error(res.status + ' ' + res.statusText);
-      templates.set(file, prepareTemplate(await res.text()));
-    } catch (err) {
-      failures.push(file);
-      console.warn(`[MushMash] Could not load asset "${file}":`, err.message);
-    } finally {
-      onProgress?.(++done / files.size);
-    }
-  }));
   const lib = new Library(manifest, palette);
-  lib.failures = failures;
+  const files = new Set();
+  for (const key of EAGER) for (const a of manifest[key] || []) if (a.file) files.add(a.file);
+  let done = 0;
+  await Promise.all([...files].map(f => lib.load(f).then(() => onProgress?.(++done / files.size))));
+  lib.failures = [...failed];
   return lib;
 }
 
@@ -90,7 +128,7 @@ async function fetchJSON(url) {
 /* ------------------------------------------------------------------------ */
 
 /** Parse, sanitise and namespace an SVG file. Exported for tests/tools. */
-export function prepareTemplate(text) {
+export function prepareTemplate(text, colorMap = null) {
   const doc = parser.parseFromString(text, 'image/svg+xml');
   const root = doc.documentElement;
   if (!root || root.nodeName !== 'svg' || doc.querySelector('parsererror')) {
@@ -124,6 +162,13 @@ export function prepareTemplate(text) {
     if (!el.hasAttribute('data-mm-color')) {
       const role = (id && id.match(COLOR_ROLE)) || cls.map(c => c.match(COLOR_ROLE)).find(Boolean);
       if (role) el.setAttribute('data-mm-color', role[1].toLowerCase());
+    }
+    // Colour regions by exact paint value (e.g. Illustrator's #CBCCCE grey), per-asset map from the manifest.
+    if (colorMap && el !== root) {
+      const fill = normalizeColor(el.getAttribute('fill') || el.style?.fill);
+      const stroke = normalizeColor(el.getAttribute('stroke') || el.style?.stroke);
+      if (fill && colorMap[fill] && !el.hasAttribute('data-mm-color')) el.setAttribute('data-mm-color', colorMap[fill]);
+      if (stroke && colorMap[stroke]) el.setAttribute('data-mm-stroke', colorMap[stroke]);
     }
     if (id) ids.add(id);
     cls.forEach(c => classes.add(c));
@@ -169,6 +214,10 @@ function readViewBox(root) {
  * unless a child carries its own role. Outlines/neutral parts are never touched.
  */
 export function applyColors(root, roles) {
+  root.querySelectorAll('[data-mm-stroke]').forEach(el => {
+    const color = roles[el.getAttribute('data-mm-stroke')];
+    if (color) el.style.stroke = color;
+  });
   root.querySelectorAll('[data-mm-color]').forEach(el => {
     const color = roles[el.getAttribute('data-mm-color')];
     if (!color) return;
@@ -186,4 +235,30 @@ function paint(el, color) {
   const fill = (el.style.fill || el.getAttribute('fill') || '').trim();
   if (fill === 'none') el.style.stroke = color;
   else el.style.fill = color;
+}
+
+/** "#CBCCCE", "#cbc", "rgb(203,204,206)" → "#cbccce" (or null). */
+export function normalizeColor(v) {
+  if (!v) return null;
+  v = String(v).trim().toLowerCase();
+  if (/^#[0-9a-f]{3}$/.test(v)) return '#' + v.slice(1).split('').map(c => c + c).join('');
+  if (/^#[0-9a-f]{6}$/.test(v)) return v;
+  const m = v.match(/^rgba?\(\s*(\d+)[\s,]+(\d+)[\s,]+(\d+)/);
+  if (m) return '#' + m.slice(1, 4).map(n => Number(n).toString(16).padStart(2, '0')).join('');
+  return null;
+}
+
+function normalizeMap(map) {
+  const out = {};
+  for (const [k, v] of Object.entries(map)) { const c = normalizeColor(k); if (c) out[c] = v; }
+  return out;
+}
+
+function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
 }

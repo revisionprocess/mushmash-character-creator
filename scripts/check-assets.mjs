@@ -28,23 +28,35 @@ for (const key of lists) {
     if (seen.has(a.id)) errors.push(`${where}: duplicate id`);
     seen.add(a.id);
     if (!a.name) warnings.push(`${where}: missing "name" (shown in the UI)`);
-    if (key === 'backgrounds' && !['svg', 'solid', 'transparent'].includes(a.type)) errors.push(`${where}: type must be svg | solid | transparent`);
-    const needsFile = key !== 'noses' && !(key === 'backgrounds' && a.type !== 'svg');
+    if (key === 'backgrounds' && !['image', 'svg', 'solid', 'transparent'].includes(a.type)) errors.push(`${where}: type must be image | svg | solid | transparent`);
+    const needsFile = key !== 'noses' && !(key === 'backgrounds' && !['svg', 'image'].includes(a.type));
+    if (a.thumbnail && !existsSync(A(a.thumbnail))) errors.push(`${where}: thumbnail not found: assets/${a.thumbnail}`);
     if (!a.file) { if (needsFile) errors.push(`${where}: missing "file"`); continue; }
     if (!existsSync(A(a.file))) { errors.push(`${where}: file not found: assets/${a.file}`); continue; }
     fileCount++;
+    if (!a.file.endsWith('.svg')) {
+      const kbs = readFileSync(A(a.file)).length / 1024;
+      if (kbs > 400) warnings.push(`${where}: ${kbs.toFixed(0)} KB — run \`npm run assets\` to compress it`);
+      continue;
+    }
     const svg = readFileSync(A(a.file), 'utf8');
     const vb = svg.match(/viewBox\s*=\s*"([^"]+)"/);
     if (!vb) warnings.push(`${where}: no viewBox (export with "Responsive" or keep the artboard viewBox)`);
     if (/<script/i.test(svg)) warnings.push(`${where}: contains <script> (it will be stripped)`);
     if (/<image[^>]+href="(?!data:)/i.test(svg)) warnings.push(`${where}: links an external image — embed it or use vectors`);
-    if (['heads', 'bodies', 'backgrounds'].includes(key) && vb) {
+    if (key === 'backgrounds' && vb) {
       const [, , w, h] = vb[1].trim().split(/[\s,]+/).map(Number);
-      if (w !== manifest.canvas.size || h !== manifest.canvas.size) warnings.push(`${where}: artboard is ${w}×${h}; expected ${manifest.canvas.size}×${manifest.canvas.size}`);
+      if (w !== h) warnings.push(`${where}: background artboard is ${w}×${h}; it will be cropped to a square`);
     }
+    if (/<style|class=/.test(svg)) warnings.push(`${where}: still has CSS classes — run \`npm run assets\` (optimised files use plain attributes)`);
     if (key === 'heads') for (const k of ['neck', 'eyes', 'nose', 'mouth']) if (!Array.isArray(a.anchors?.[k])) errors.push(`${where}: anchors.${k} must be [x, y]`);
     if (key === 'bodies' && !Array.isArray(a.anchors?.neck)) errors.push(`${where}: anchors.neck must be [x, y]`);
-    if (['heads', 'bodies'].includes(key) && !/(mm[-_])?(primary|shade|highlight|skin)/.test(svg)) warnings.push(`${where}: no colour regions found — colour picker will not affect it`);
+    if (['heads', 'bodies'].includes(key)) {
+      const keys = Object.keys(a.colors || {});
+      const found = keys.filter(k => svg.toLowerCase().includes(k.toLowerCase()));
+      if (!found.length && !/(mm[-_])?(primary|shade|highlight|skin)/.test(svg)) warnings.push(`${where}: no colour regions found (manifest "colors": ${JSON.stringify(a.colors || {})}) — the colour picker will not affect it`);
+      for (const [k, role] of Object.entries(a.colors || {})) if (!Object.values(palette.colors?.[0]?.roles || {}).length || !(role in (palette.colors[0].roles))) warnings.push(`${where}: colour role "${role}" not defined in palette.json`);
+    }
   }
 }
 for (const id of Object.keys(manifest.defaults || {})) {

@@ -22,7 +22,7 @@ export const CATEGORIES = [
   { key: 'name', label: 'Name', title: 'Name & export', kind: 'finish' }
 ];
 
-const MOVE_STEP = 6;
+const MOVE_STEP = 3; // art units (≈5 canvas px at the default character scale)
 const SCALE_STEP = 1.08;
 const ROTATE_STEP = 5;
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -89,7 +89,35 @@ export class App {
     this.updateChrome();
   }
 
+  /**
+   * Draw the preview. If some parts (eyes, mouths, backgrounds load on demand) are not
+   * cached yet, keep the current picture until they arrive — no half-drawn characters.
+   * `this.idle` always resolves once the latest state is on screen (used by export/tests).
+   */
   renderPreview(meta = {}) {
+    const token = (this._token = (this._token || 0) + 1);
+    const wait = this.lib.ensure(this.store.state);
+    if (!wait) {
+      this.el.preview.classList.remove('is-loading');
+      this.draw(meta);
+      this.idle = Promise.resolve();
+      return;
+    }
+    this.el.preview.classList.add('is-loading');
+    if (!this.scene) this.draw(meta);
+    this.idle = wait.then(() => {
+      if (token !== this._token) return this.idle; // a newer change superseded this one
+      this.el.preview.classList.remove('is-loading');
+      this.draw(meta);
+      if (this.lib.failures?.length !== this._failCount) this.reportFailures();
+    });
+  }
+
+  reportFailures() {
+    this._failCount = this.lib.failures?.length;
+  }
+
+  draw(meta = {}) {
     const scene = renderScene(this.lib, this.store.state);
     this.el.preview.replaceChildren(scene);
     this.scene = scene;
@@ -189,7 +217,11 @@ export class App {
       scroller.dataset.tab = cat.key;
       scroller.setAttribute('aria-labelledby', `tab-${cat.key}`);
       scroller.scrollTop = keepScroll;
-      requestAnimationFrame(() => this.fitThumbnails());
+      requestAnimationFrame(() => {
+        this.fitThumbnails();
+        // long libraries (64 eyes…): bring the current pick into view when the tab opens
+        if (!keepScroll) scroller.querySelector('.tile.is-selected')?.scrollIntoView({ block: 'nearest' });
+      });
     }
     this.patchPanel(cat);
   }
@@ -227,7 +259,12 @@ export class App {
 
     if (cat.kind === 'asset' || cat.kind === 'feature') {
       for (const a of this.lib.list(cat.key)) {
-        const art = a.file ? this.thumb(a.file, roles, cat.thumb === 'fit' ? 1.12 : 1.5, a.thumbnail) : h('span', { class: 'tile-none' }, icons.none);
+        // Heads/bodies: live vector thumbnails in the chosen colour. Features: the optimised
+        // SVG file as a lazy <img> (tiny, cached, and reused when the part is picked).
+        const art = !a.file ? h('span', { class: 'tile-none' }, icons.none)
+          : cat.thumb === 'fit' ? this.thumb(a.file, roles, 1.12)
+          : a.thumbnail ? h('img', { src: `assets/${a.thumbnail}`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })
+          : this.thumb(a.file, roles, 1.5);
         add(a.id, a.name, art, a.file ? '' : 'tile-empty');
       }
     } else if (cat.kind === 'color') {
@@ -249,6 +286,9 @@ export class App {
         let art;
         if (b.type === 'transparent') art = h('span', { class: 'bg-art bg-checker' });
         else if (b.type === 'solid') { art = h('span', { class: 'bg-art bg-solid' }); }
+        else if (b.type === 'image') {
+          art = h('img', { class: 'bg-art bg-img', src: `assets/${b.thumbnail || b.file}`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false', style: `background:${b.base || '#fff'}` });
+        }
         else art = this.thumb(b.file, roles, false, b.thumbnail, true);
         add(b.id, b.name, art, 'tile-bg');
       }
@@ -524,7 +564,7 @@ export class App {
       d.moved = true;
       const p = d.toLocal(e);
       d.t = { ...d.t0, x: round1(d.t0.x + p.x - d.start.x), y: round1(d.t0.y + p.y - d.start.y) };
-      d.t.x = clamp(d.t.x, -400, 400); d.t.y = clamp(d.t.y, -400, 400);
+      d.t.x = clamp(d.t.x, -150, 150); d.t.y = clamp(d.t.y, -150, 150);
       d.g.setAttribute('transform', featureTransform(this.lib, this.store.state, d.slot, d.t));
     });
     const end = (e) => {
@@ -605,6 +645,7 @@ export class App {
     $('.export-title', dlg).textContent = s.name.trim() ? `${s.name.trim()} is ready!` : 'Your Shroomie is ready!';
     if (!dlg.open) dlg.showModal();
     try {
+      await this.idle; // the selected background / parts must be on screen first
       const { blob } = await exportPNG(this.scene, 2048);
       this.exportResult = { blob, filename };
       const url = URL.createObjectURL(blob);

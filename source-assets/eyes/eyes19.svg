@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 71.74 33.98">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #231f20;
+      }
+
+      .cls-2 {
+        fill: #fff;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <g>
+        <circle class="cls-1" cx="15.58" cy="18.4" r="15.58"/>
+        <polygon class="cls-1" points="4.48 15.7 2.59 0 16.74 7.06 4.48 15.7 4.48 15.7"/>
+        <circle class="cls-2" cx="20.84" cy="14.46" r="5.83"/>
+        <circle class="cls-2" cx="10.61" cy="23.53" r="3.24"/>
+      </g>
+      <g>
+        <circle class="cls-1" cx="56.16" cy="18.4" r="15.58"/>
+        <polygon class="cls-1" points="55 7.06 69.15 0 67.26 15.7 55 7.06 55 7.06"/>
+        <circle class="cls-2" cx="50.9" cy="14.46" r="5.83"/>
+        <circle class="cls-2" cx="61.13" cy="23.53" r="3.24"/>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -1,105 +1,1210 @@
 {
-  "version": 1,
-  "canvas": { "size": 1000 },
-
-  "layout": {
-    "character": { "x": 0, "y": 0, "scale": 1 },
-    "magicNumber": { "x": 112, "y": 112, "r": 68 },
-    "zodiac": { "x": 888, "y": 112, "r": 68 },
-    "name": { "y": 928, "maxWidth": 760, "fontSize": 66, "minFontSize": 30 }
+  "version": 2,
+  "units": "Heads, bodies and facial features use their own Illustrator units (viewBox). layout.character.scale converts them to the 1000-unit canvas.",
+  "canvas": {
+    "size": 1000
   },
-
+  "layout": {
+    "character": {
+      "scale": 1.58,
+      "box": [100, 75, 800, 795],
+      "_comment": "Every character uses the same scale; the assembled head+body is centred in box [x, y, w, h] and only shrinks if a combination would not fit."
+    },
+    "magicNumber": {
+      "x": 112,
+      "y": 112,
+      "r": 68
+    },
+    "zodiac": {
+      "x": 888,
+      "y": 112,
+      "r": 68
+    },
+    "name": {
+      "y": 928,
+      "maxWidth": 760,
+      "fontSize": 66,
+      "minFontSize": 30
+    }
+  },
+  "featureDefaults": {
+    "eyes": {
+      "scale": 0.78
+    },
+    "mouth": {
+      "scale": 0.72
+    },
+    "nose": {
+      "scale": 0.55
+    }
+  },
   "defaults": {
-    "head": "head-dome",
-    "body": "body-sprout",
-    "eyes": "eyes-dots",
-    "mouth": "mouth-smile",
+    "head": "head-05",
+    "body": "body-01",
+    "eyes": "eyes-41",
+    "mouth": "mouth-17",
     "nose": "none",
     "color": "red",
     "number": 3,
     "zodiac": "leo",
-    "background": "solid",
+    "background": "bg-01",
     "bgColor": "#d9e3cc"
   },
-
   "heads": [
-    { "id": "head-dome", "name": "Classic Dome", "file": "heads/head-dome.svg",
-      "anchors": { "neck": [500, 582], "eyes": [500, 470], "nose": [500, 508], "mouth": [500, 540] } },
-    { "id": "head-toadstool", "name": "Toadstool", "file": "heads/head-toadstool.svg",
-      "anchors": { "neck": [500, 595], "eyes": [500, 470], "nose": [500, 510], "mouth": [500, 548] } },
-    { "id": "head-spire", "name": "Spire", "file": "heads/head-spire.svg",
-      "anchors": { "neck": [500, 596], "eyes": [500, 500], "nose": [500, 535], "mouth": [500, 565] }, "featureScale": 0.92 },
-    { "id": "head-drippy", "name": "Drippy", "file": "heads/head-drippy.svg",
-      "anchors": { "neck": [500, 612], "eyes": [500, 524], "nose": [500, 555], "mouth": [500, 586] } },
-    { "id": "head-puffball", "name": "Puffball", "file": "heads/head-puffball.svg",
-      "anchors": { "neck": [500, 590], "eyes": [500, 465], "nose": [500, 502], "mouth": [500, 538] } }
+    {
+      "id": "head-01",
+      "name": "Oyster Cluster",
+      "file": "heads/head-01.svg",
+      "thumbnail": "heads/head-01.svg",
+      "source": "heads/heads1.svg",
+      "anchors": {
+        "neck": [165, 266],
+        "eyes": [165, 208],
+        "nose": [165, 225],
+        "mouth": [165, 240]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "head-02",
+      "name": "Toadstool",
+      "file": "heads/head-02.svg",
+      "thumbnail": "heads/head-02.svg",
+      "source": "heads/heads2.svg",
+      "anchors": {
+        "neck": [198, 267],
+        "eyes": [198, 217],
+        "nose": [198, 233],
+        "mouth": [198, 246]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "head-03",
+      "name": "Morel",
+      "file": "heads/head-03.svg",
+      "thumbnail": "heads/head-03.svg",
+      "source": "heads/heads3.svg",
+      "anchors": {
+        "neck": [141, 309],
+        "eyes": [141, 263],
+        "nose": [141, 278],
+        "mouth": [141, 290]
+      },
+      "featureScale": 0.85,
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "head-04",
+      "name": "Chanterelle",
+      "file": "heads/head-04.svg",
+      "thumbnail": "heads/head-04.svg",
+      "source": "heads/heads4.svg",
+      "anchors": {
+        "neck": [180, 265],
+        "eyes": [180, 198],
+        "nose": [180, 217],
+        "mouth": [180, 232]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "head-05",
+      "name": "Fly Agaric",
+      "file": "heads/head-05.svg",
+      "thumbnail": "heads/head-05.svg",
+      "source": "heads/heads5.svg",
+      "anchors": {
+        "neck": [178, 265],
+        "eyes": [178, 221],
+        "nose": [178, 237],
+        "mouth": [178, 249]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    }
   ],
-
   "bodies": [
-    { "id": "body-sprout", "name": "Sprout", "file": "bodies/body-sprout.svg", "anchors": { "neck": [500, 565] } },
-    { "id": "body-stomper", "name": "Stomper", "file": "bodies/body-stomper.svg", "anchors": { "neck": [500, 572] } },
-    { "id": "body-crawler", "name": "Crawler", "file": "bodies/body-crawler.svg", "anchors": { "neck": [500, 585] } },
-    { "id": "body-noodle", "name": "Noodle", "file": "bodies/body-noodle.svg", "anchors": { "neck": [500, 565] } },
-    { "id": "body-blob", "name": "Blob", "file": "bodies/body-blob.svg", "anchors": { "neck": [500, 585] } }
+    {
+      "id": "body-01",
+      "name": "Butterfly",
+      "file": "bodies/body-01.svg",
+      "thumbnail": "bodies/body-01.svg",
+      "source": "bodies/body1.svg",
+      "anchors": {
+        "neck": [157, 84]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "body-02",
+      "name": "Lotus Guardian",
+      "file": "bodies/body-02.svg",
+      "thumbnail": "bodies/body-02.svg",
+      "source": "bodies/body2.svg",
+      "anchors": {
+        "neck": [153, 30]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "body-03",
+      "name": "Meditator",
+      "file": "bodies/body-03.svg",
+      "thumbnail": "bodies/body-03.svg",
+      "source": "bodies/body3.svg",
+      "anchors": {
+        "neck": [103, 30]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    },
+    {
+      "id": "body-04",
+      "name": "Prowler",
+      "file": "bodies/body-04.svg",
+      "thumbnail": "bodies/body-04.svg",
+      "source": "bodies/body4.svg",
+      "anchors": {
+        "neck": [155, 116]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      },
+      "neckOverrides": {
+        "head-01": [141, 146],
+        "head-04": [166, 140]
+      }
+    },
+    {
+      "id": "body-05",
+      "name": "Brawler",
+      "file": "bodies/body-05.svg",
+      "thumbnail": "bodies/body-05.svg",
+      "source": "bodies/body5.svg",
+      "anchors": {
+        "neck": [159, 57]
+      },
+      "colors": {
+        "#cbccce": "primary"
+      }
+    }
   ],
-
   "eyes": [
-    { "id": "eyes-dots", "name": "Dots", "file": "eyes/eyes-dots.svg" },
-    { "id": "eyes-shiny", "name": "Shiny", "file": "eyes/eyes-shiny.svg" },
-    { "id": "eyes-happy", "name": "Happy", "file": "eyes/eyes-happy.svg" },
-    { "id": "eyes-sleepy", "name": "Sleepy", "file": "eyes/eyes-sleepy.svg" },
-    { "id": "eyes-googly", "name": "Googly", "file": "eyes/eyes-googly.svg", "defaultScale": 0.95 },
-    { "id": "eyes-grumpy", "name": "Grumpy", "file": "eyes/eyes-grumpy.svg" },
-    { "id": "eyes-wink", "name": "Wink", "file": "eyes/eyes-wink.svg" },
-    { "id": "eyes-stars", "name": "Starry", "file": "eyes/eyes-stars.svg" },
-    { "id": "eyes-dizzy", "name": "Dizzy", "file": "eyes/eyes-dizzy.svg" },
-    { "id": "eyes-cyclops", "name": "Cyclops", "file": "eyes/eyes-cyclops.svg", "defaultOffset": [0, -4] }
+    {
+      "id": "eyes-01",
+      "name": "Eyes 1",
+      "file": "eyes/eyes-01.svg",
+      "thumbnail": "eyes/eyes-01.svg",
+      "source": "eyes/eyes1.svg"
+    },
+    {
+      "id": "eyes-02",
+      "name": "Eyes 2",
+      "file": "eyes/eyes-02.svg",
+      "thumbnail": "eyes/eyes-02.svg",
+      "source": "eyes/eyes2.svg"
+    },
+    {
+      "id": "eyes-03",
+      "name": "Eyes 3",
+      "file": "eyes/eyes-03.svg",
+      "thumbnail": "eyes/eyes-03.svg",
+      "source": "eyes/eyes3.svg"
+    },
+    {
+      "id": "eyes-04",
+      "name": "Eyes 4",
+      "file": "eyes/eyes-04.svg",
+      "thumbnail": "eyes/eyes-04.svg",
+      "source": "eyes/eyes4.svg"
+    },
+    {
+      "id": "eyes-05",
+      "name": "Eyes 5",
+      "file": "eyes/eyes-05.svg",
+      "thumbnail": "eyes/eyes-05.svg",
+      "source": "eyes/eyes5.svg"
+    },
+    {
+      "id": "eyes-06",
+      "name": "Eyes 6",
+      "file": "eyes/eyes-06.svg",
+      "thumbnail": "eyes/eyes-06.svg",
+      "source": "eyes/eyes6.svg"
+    },
+    {
+      "id": "eyes-07",
+      "name": "Eyes 7",
+      "file": "eyes/eyes-07.svg",
+      "thumbnail": "eyes/eyes-07.svg",
+      "source": "eyes/eyes7.svg"
+    },
+    {
+      "id": "eyes-08",
+      "name": "Eyes 8",
+      "file": "eyes/eyes-08.svg",
+      "thumbnail": "eyes/eyes-08.svg",
+      "source": "eyes/eyes8.svg"
+    },
+    {
+      "id": "eyes-09",
+      "name": "Eyes 9",
+      "file": "eyes/eyes-09.svg",
+      "thumbnail": "eyes/eyes-09.svg",
+      "source": "eyes/eyes9.svg"
+    },
+    {
+      "id": "eyes-10",
+      "name": "Eyes 10",
+      "file": "eyes/eyes-10.svg",
+      "thumbnail": "eyes/eyes-10.svg",
+      "source": "eyes/eyes10.svg"
+    },
+    {
+      "id": "eyes-11",
+      "name": "Eyes 11",
+      "file": "eyes/eyes-11.svg",
+      "thumbnail": "eyes/eyes-11.svg",
+      "source": "eyes/eyes11.svg"
+    },
+    {
+      "id": "eyes-12",
+      "name": "Eyes 12",
+      "file": "eyes/eyes-12.svg",
+      "thumbnail": "eyes/eyes-12.svg",
+      "source": "eyes/eyes12.svg"
+    },
+    {
+      "id": "eyes-13",
+      "name": "Eyes 13",
+      "file": "eyes/eyes-13.svg",
+      "thumbnail": "eyes/eyes-13.svg",
+      "source": "eyes/eyes13.svg"
+    },
+    {
+      "id": "eyes-14",
+      "name": "Eyes 14",
+      "file": "eyes/eyes-14.svg",
+      "thumbnail": "eyes/eyes-14.svg",
+      "source": "eyes/eyes14.svg"
+    },
+    {
+      "id": "eyes-15",
+      "name": "Eyes 15",
+      "file": "eyes/eyes-15.svg",
+      "thumbnail": "eyes/eyes-15.svg",
+      "source": "eyes/eyes15.svg"
+    },
+    {
+      "id": "eyes-16",
+      "name": "Eyes 16",
+      "file": "eyes/eyes-16.svg",
+      "thumbnail": "eyes/eyes-16.svg",
+      "source": "eyes/eyes16.svg"
+    },
+    {
+      "id": "eyes-17",
+      "name": "Eyes 17",
+      "file": "eyes/eyes-17.svg",
+      "thumbnail": "eyes/eyes-17.svg",
+      "source": "eyes/eyes17.svg"
+    },
+    {
+      "id": "eyes-18",
+      "name": "Eyes 18",
+      "file": "eyes/eyes-18.svg",
+      "thumbnail": "eyes/eyes-18.svg",
+      "source": "eyes/eyes18.svg"
+    },
+    {
+      "id": "eyes-19",
+      "name": "Eyes 19",
+      "file": "eyes/eyes-19.svg",
+      "thumbnail": "eyes/eyes-19.svg",
+      "source": "eyes/eyes19.svg"
+    },
+    {
+      "id": "eyes-20",
+      "name": "Eyes 20",
+      "file": "eyes/eyes-20.svg",
+      "thumbnail": "eyes/eyes-20.svg",
+      "source": "eyes/eyes20.svg"
+    },
+    {
+      "id": "eyes-21",
+      "name": "Eyes 21",
+      "file": "eyes/eyes-21.svg",
+      "thumbnail": "eyes/eyes-21.svg",
+      "source": "eyes/eyes21.svg"
+    },
+    {
+      "id": "eyes-22",
+      "name": "Eyes 22",
+      "file": "eyes/eyes-22.svg",
+      "thumbnail": "eyes/eyes-22.svg",
+      "source": "eyes/eyes22.svg"
+    },
+    {
+      "id": "eyes-23",
+      "name": "Eyes 23",
+      "file": "eyes/eyes-23.svg",
+      "thumbnail": "eyes/eyes-23.svg",
+      "source": "eyes/eyes23.svg"
+    },
+    {
+      "id": "eyes-24",
+      "name": "Eyes 24",
+      "file": "eyes/eyes-24.svg",
+      "thumbnail": "eyes/eyes-24.svg",
+      "source": "eyes/eyes24.svg"
+    },
+    {
+      "id": "eyes-25",
+      "name": "Eyes 25",
+      "file": "eyes/eyes-25.svg",
+      "thumbnail": "eyes/eyes-25.svg",
+      "source": "eyes/eyes25.svg"
+    },
+    {
+      "id": "eyes-26",
+      "name": "Eyes 26",
+      "file": "eyes/eyes-26.svg",
+      "thumbnail": "eyes/eyes-26.svg",
+      "source": "eyes/eyes26.svg"
+    },
+    {
+      "id": "eyes-27",
+      "name": "Eyes 27",
+      "file": "eyes/eyes-27.svg",
+      "thumbnail": "eyes/eyes-27.svg",
+      "source": "eyes/eyes27.svg"
+    },
+    {
+      "id": "eyes-28",
+      "name": "Eyes 28",
+      "file": "eyes/eyes-28.svg",
+      "thumbnail": "eyes/eyes-28.svg",
+      "source": "eyes/eyes28.svg"
+    },
+    {
+      "id": "eyes-29",
+      "name": "Eyes 29",
+      "file": "eyes/eyes-29.svg",
+      "thumbnail": "eyes/eyes-29.svg",
+      "source": "eyes/eyes29.svg"
+    },
+    {
+      "id": "eyes-30",
+      "name": "Eyes 30",
+      "file": "eyes/eyes-30.svg",
+      "thumbnail": "eyes/eyes-30.svg",
+      "source": "eyes/eyes30.svg"
+    },
+    {
+      "id": "eyes-31",
+      "name": "Eyes 31",
+      "file": "eyes/eyes-31.svg",
+      "thumbnail": "eyes/eyes-31.svg",
+      "source": "eyes/eyes31.svg"
+    },
+    {
+      "id": "eyes-32",
+      "name": "Eyes 32",
+      "file": "eyes/eyes-32.svg",
+      "thumbnail": "eyes/eyes-32.svg",
+      "source": "eyes/eyes32.svg"
+    },
+    {
+      "id": "eyes-33",
+      "name": "Eyes 33",
+      "file": "eyes/eyes-33.svg",
+      "thumbnail": "eyes/eyes-33.svg",
+      "source": "eyes/eyes33.svg"
+    },
+    {
+      "id": "eyes-34",
+      "name": "Eyes 34",
+      "file": "eyes/eyes-34.svg",
+      "thumbnail": "eyes/eyes-34.svg",
+      "source": "eyes/eyes34.svg"
+    },
+    {
+      "id": "eyes-35",
+      "name": "Eyes 35",
+      "file": "eyes/eyes-35.svg",
+      "thumbnail": "eyes/eyes-35.svg",
+      "source": "eyes/eyes35.svg"
+    },
+    {
+      "id": "eyes-36",
+      "name": "Eyes 36",
+      "file": "eyes/eyes-36.svg",
+      "thumbnail": "eyes/eyes-36.svg",
+      "source": "eyes/eyes36.svg"
+    },
+    {
+      "id": "eyes-37",
+      "name": "Eyes 37",
+      "file": "eyes/eyes-37.svg",
+      "thumbnail": "eyes/eyes-37.svg",
+      "source": "eyes/eyes37.svg"
+    },
+    {
+      "id": "eyes-38",
+      "name": "Eyes 38",
+      "file": "eyes/eyes-38.svg",
+      "thumbnail": "eyes/eyes-38.svg",
+      "source": "eyes/eyes38.svg"
+    },
+    {
+      "id": "eyes-39",
+      "name": "Eyes 39",
+      "file": "eyes/eyes-39.svg",
+      "thumbnail": "eyes/eyes-39.svg",
+      "source": "eyes/eyes39.svg"
+    },
+    {
+      "id": "eyes-40",
+      "name": "Eyes 40",
+      "file": "eyes/eyes-40.svg",
+      "thumbnail": "eyes/eyes-40.svg",
+      "source": "eyes/eyes40.svg"
+    },
+    {
+      "id": "eyes-41",
+      "name": "Eyes 41",
+      "file": "eyes/eyes-41.svg",
+      "thumbnail": "eyes/eyes-41.svg",
+      "source": "eyes/eyes41.svg"
+    },
+    {
+      "id": "eyes-42",
+      "name": "Eyes 42",
+      "file": "eyes/eyes-42.svg",
+      "thumbnail": "eyes/eyes-42.svg",
+      "source": "eyes/eyes42.svg"
+    },
+    {
+      "id": "eyes-43",
+      "name": "Eyes 43",
+      "file": "eyes/eyes-43.svg",
+      "thumbnail": "eyes/eyes-43.svg",
+      "source": "eyes/eyes43.svg"
+    },
+    {
+      "id": "eyes-44",
+      "name": "Eyes 44",
+      "file": "eyes/eyes-44.svg",
+      "thumbnail": "eyes/eyes-44.svg",
+      "source": "eyes/eyes44.svg"
+    },
+    {
+      "id": "eyes-45",
+      "name": "Eyes 45",
+      "file": "eyes/eyes-45.svg",
+      "thumbnail": "eyes/eyes-45.svg",
+      "source": "eyes/eyes45.svg",
+      "defaultOffset": [0, -9]
+    },
+    {
+      "id": "eyes-46",
+      "name": "Eyes 46",
+      "file": "eyes/eyes-46.svg",
+      "thumbnail": "eyes/eyes-46.svg",
+      "source": "eyes/eyes46.svg",
+      "defaultOffset": [0, -9]
+    },
+    {
+      "id": "eyes-47",
+      "name": "Eyes 47",
+      "file": "eyes/eyes-47.svg",
+      "thumbnail": "eyes/eyes-47.svg",
+      "source": "eyes/eyes47.svg",
+      "defaultOffset": [0, -9]
+    },
+    {
+      "id": "eyes-48",
+      "name": "Eyes 48",
+      "file": "eyes/eyes-48.svg",
+      "thumbnail": "eyes/eyes-48.svg",
+      "source": "eyes/eyes48.svg"
+    },
+    {
+      "id": "eyes-49",
+      "name": "Eyes 49",
+      "file": "eyes/eyes-49.svg",
+      "thumbnail": "eyes/eyes-49.svg",
+      "source": "eyes/eyes49.svg"
+    },
+    {
+      "id": "eyes-50",
+      "name": "Eyes 50",
+      "file": "eyes/eyes-50.svg",
+      "thumbnail": "eyes/eyes-50.svg",
+      "source": "eyes/eyes50.svg"
+    },
+    {
+      "id": "eyes-51",
+      "name": "Eyes 51",
+      "file": "eyes/eyes-51.svg",
+      "thumbnail": "eyes/eyes-51.svg",
+      "source": "eyes/eyes51.svg"
+    },
+    {
+      "id": "eyes-52",
+      "name": "Eyes 52",
+      "file": "eyes/eyes-52.svg",
+      "thumbnail": "eyes/eyes-52.svg",
+      "source": "eyes/eyes52.svg"
+    },
+    {
+      "id": "eyes-53",
+      "name": "Eyes 53",
+      "file": "eyes/eyes-53.svg",
+      "thumbnail": "eyes/eyes-53.svg",
+      "source": "eyes/eyes53.svg"
+    },
+    {
+      "id": "eyes-54",
+      "name": "Eyes 54",
+      "file": "eyes/eyes-54.svg",
+      "thumbnail": "eyes/eyes-54.svg",
+      "source": "eyes/eyes54.svg"
+    },
+    {
+      "id": "eyes-55",
+      "name": "Eyes 55",
+      "file": "eyes/eyes-55.svg",
+      "thumbnail": "eyes/eyes-55.svg",
+      "source": "eyes/eyes55.svg"
+    },
+    {
+      "id": "eyes-56",
+      "name": "Eyes 56",
+      "file": "eyes/eyes-56.svg",
+      "thumbnail": "eyes/eyes-56.svg",
+      "source": "eyes/eyes56.svg"
+    },
+    {
+      "id": "eyes-57",
+      "name": "Eyes 57",
+      "file": "eyes/eyes-57.svg",
+      "thumbnail": "eyes/eyes-57.svg",
+      "source": "eyes/eyes57.svg"
+    },
+    {
+      "id": "eyes-58",
+      "name": "Eyes 58",
+      "file": "eyes/eyes-58.svg",
+      "thumbnail": "eyes/eyes-58.svg",
+      "source": "eyes/eyes58.svg"
+    },
+    {
+      "id": "eyes-59",
+      "name": "Eyes 59",
+      "file": "eyes/eyes-59.svg",
+      "thumbnail": "eyes/eyes-59.svg",
+      "source": "eyes/eyes59.svg"
+    },
+    {
+      "id": "eyes-60",
+      "name": "Eyes 60",
+      "file": "eyes/eyes-60.svg",
+      "thumbnail": "eyes/eyes-60.svg",
+      "source": "eyes/eyes60.svg"
+    },
+    {
+      "id": "eyes-61",
+      "name": "Eyes 61",
+      "file": "eyes/eyes-61.svg",
+      "thumbnail": "eyes/eyes-61.svg",
+      "source": "eyes/eyes61.svg"
+    },
+    {
+      "id": "eyes-62",
+      "name": "Eyes 62",
+      "file": "eyes/eyes-62.svg",
+      "thumbnail": "eyes/eyes-62.svg",
+      "source": "eyes/eyes62.svg"
+    },
+    {
+      "id": "eyes-63",
+      "name": "Eyes 63",
+      "file": "eyes/eyes-63.svg",
+      "thumbnail": "eyes/eyes-63.svg",
+      "source": "eyes/eyes63.svg"
+    },
+    {
+      "id": "eyes-64",
+      "name": "Eyes 64",
+      "file": "eyes/eyes-64.svg",
+      "thumbnail": "eyes/eyes-64.svg",
+      "source": "eyes/eyes64.svg"
+    }
   ],
-
   "mouths": [
-    { "id": "mouth-smile", "name": "Smile", "file": "mouths/mouth-smile.svg" },
-    { "id": "mouth-grin", "name": "Grin", "file": "mouths/mouth-grin.svg", "defaultScale": 0.8, "defaultOffset": [0, 4] },
-    { "id": "mouth-oh", "name": "Oh", "file": "mouths/mouth-oh.svg" },
-    { "id": "mouth-flat", "name": "Flat", "file": "mouths/mouth-flat.svg" },
-    { "id": "mouth-frown", "name": "Frown", "file": "mouths/mouth-frown.svg" },
-    { "id": "mouth-tongue", "name": "Tongue", "file": "mouths/mouth-tongue.svg" },
-    { "id": "mouth-fangs", "name": "Fangs", "file": "mouths/mouth-fangs.svg" },
-    { "id": "mouth-wavy", "name": "Wobbly", "file": "mouths/mouth-wavy.svg" },
-    { "id": "mouth-cat", "name": "Kitty", "file": "mouths/mouth-cat.svg" },
-    { "id": "mouth-chomp", "name": "Chomp", "file": "mouths/mouth-chomp.svg", "defaultScale": 0.75, "defaultOffset": [0, 6] }
+    {
+      "id": "mouth-01",
+      "name": "Mouth 1",
+      "file": "mouths/mouth-01.svg",
+      "thumbnail": "mouths/mouth-01.svg",
+      "source": "mouths/mouths1.svg",
+      "defaultOffset": [0, 3]
+    },
+    {
+      "id": "mouth-02",
+      "name": "Mouth 2",
+      "file": "mouths/mouth-02.svg",
+      "thumbnail": "mouths/mouth-02.svg",
+      "source": "mouths/mouths2.svg",
+      "defaultOffset": [0, 3]
+    },
+    {
+      "id": "mouth-03",
+      "name": "Mouth 3",
+      "file": "mouths/mouth-03.svg",
+      "thumbnail": "mouths/mouth-03.svg",
+      "source": "mouths/mouths3.svg"
+    },
+    {
+      "id": "mouth-04",
+      "name": "Mouth 4",
+      "file": "mouths/mouth-04.svg",
+      "thumbnail": "mouths/mouth-04.svg",
+      "source": "mouths/mouths4.svg"
+    },
+    {
+      "id": "mouth-05",
+      "name": "Mouth 5",
+      "file": "mouths/mouth-05.svg",
+      "thumbnail": "mouths/mouth-05.svg",
+      "source": "mouths/mouths5.svg"
+    },
+    {
+      "id": "mouth-06",
+      "name": "Mouth 6",
+      "file": "mouths/mouth-06.svg",
+      "thumbnail": "mouths/mouth-06.svg",
+      "source": "mouths/mouths6.svg"
+    },
+    {
+      "id": "mouth-07",
+      "name": "Mouth 7",
+      "file": "mouths/mouth-07.svg",
+      "thumbnail": "mouths/mouth-07.svg",
+      "source": "mouths/mouths7.svg"
+    },
+    {
+      "id": "mouth-08",
+      "name": "Mouth 8",
+      "file": "mouths/mouth-08.svg",
+      "thumbnail": "mouths/mouth-08.svg",
+      "source": "mouths/mouths8.svg"
+    },
+    {
+      "id": "mouth-09",
+      "name": "Mouth 9",
+      "file": "mouths/mouth-09.svg",
+      "thumbnail": "mouths/mouth-09.svg",
+      "source": "mouths/mouths9.svg"
+    },
+    {
+      "id": "mouth-10",
+      "name": "Mouth 10",
+      "file": "mouths/mouth-10.svg",
+      "thumbnail": "mouths/mouth-10.svg",
+      "source": "mouths/mouths10.svg"
+    },
+    {
+      "id": "mouth-11",
+      "name": "Mouth 11",
+      "file": "mouths/mouth-11.svg",
+      "thumbnail": "mouths/mouth-11.svg",
+      "source": "mouths/mouths11.svg"
+    },
+    {
+      "id": "mouth-12",
+      "name": "Mouth 12",
+      "file": "mouths/mouth-12.svg",
+      "thumbnail": "mouths/mouth-12.svg",
+      "source": "mouths/mouths12.svg"
+    },
+    {
+      "id": "mouth-13",
+      "name": "Mouth 13",
+      "file": "mouths/mouth-13.svg",
+      "thumbnail": "mouths/mouth-13.svg",
+      "source": "mouths/mouths13.svg"
+    },
+    {
+      "id": "mouth-14",
+      "name": "Mouth 14",
+      "file": "mouths/mouth-14.svg",
+      "thumbnail": "mouths/mouth-14.svg",
+      "source": "mouths/mouths14.svg"
+    },
+    {
+      "id": "mouth-15",
+      "name": "Mouth 15",
+      "file": "mouths/mouth-15.svg",
+      "thumbnail": "mouths/mouth-15.svg",
+      "source": "mouths/mouths15.svg"
+    },
+    {
+      "id": "mouth-16",
+      "name": "Mouth 16",
+      "file": "mouths/mouth-16.svg",
+      "thumbnail": "mouths/mouth-16.svg",
+      "source": "mouths/mouths16.svg"
+    },
+    {
+      "id": "mouth-17",
+      "name": "Mouth 17",
+      "file": "mouths/mouth-17.svg",
+      "thumbnail": "mouths/mouth-17.svg",
+      "source": "mouths/mouths17.svg"
+    },
+    {
+      "id": "mouth-18",
+      "name": "Mouth 18",
+      "file": "mouths/mouth-18.svg",
+      "thumbnail": "mouths/mouth-18.svg",
+      "source": "mouths/mouths18.svg"
+    },
+    {
+      "id": "mouth-19",
+      "name": "Mouth 19",
+      "file": "mouths/mouth-19.svg",
+      "thumbnail": "mouths/mouth-19.svg",
+      "source": "mouths/mouths19.svg"
+    },
+    {
+      "id": "mouth-20",
+      "name": "Mouth 20",
+      "file": "mouths/mouth-20.svg",
+      "thumbnail": "mouths/mouth-20.svg",
+      "source": "mouths/mouths20.svg"
+    },
+    {
+      "id": "mouth-21",
+      "name": "Mouth 21",
+      "file": "mouths/mouth-21.svg",
+      "thumbnail": "mouths/mouth-21.svg",
+      "source": "mouths/mouths21.svg"
+    },
+    {
+      "id": "mouth-22",
+      "name": "Mouth 22",
+      "file": "mouths/mouth-22.svg",
+      "thumbnail": "mouths/mouth-22.svg",
+      "source": "mouths/mouths22.svg"
+    },
+    {
+      "id": "mouth-23",
+      "name": "Mouth 23",
+      "file": "mouths/mouth-23.svg",
+      "thumbnail": "mouths/mouth-23.svg",
+      "source": "mouths/mouths23.svg"
+    },
+    {
+      "id": "mouth-24",
+      "name": "Mouth 24",
+      "file": "mouths/mouth-24.svg",
+      "thumbnail": "mouths/mouth-24.svg",
+      "source": "mouths/mouths24.svg"
+    },
+    {
+      "id": "mouth-25",
+      "name": "Mouth 25",
+      "file": "mouths/mouth-25.svg",
+      "thumbnail": "mouths/mouth-25.svg",
+      "source": "mouths/mouths25.svg"
+    },
+    {
+      "id": "mouth-26",
+      "name": "Mouth 26",
+      "file": "mouths/mouth-26.svg",
+      "thumbnail": "mouths/mouth-26.svg",
+      "source": "mouths/mouths26.svg"
+    },
+    {
+      "id": "mouth-27",
+      "name": "Mouth 27",
+      "file": "mouths/mouth-27.svg",
+      "thumbnail": "mouths/mouth-27.svg",
+      "source": "mouths/mouths27.svg"
+    },
+    {
+      "id": "mouth-28",
+      "name": "Mouth 28",
+      "file": "mouths/mouth-28.svg",
+      "thumbnail": "mouths/mouth-28.svg",
+      "source": "mouths/mouths28.svg"
+    },
+    {
+      "id": "mouth-29",
+      "name": "Mouth 29",
+      "file": "mouths/mouth-29.svg",
+      "thumbnail": "mouths/mouth-29.svg",
+      "source": "mouths/mouths29.svg"
+    },
+    {
+      "id": "mouth-30",
+      "name": "Mouth 30",
+      "file": "mouths/mouth-30.svg",
+      "thumbnail": "mouths/mouth-30.svg",
+      "source": "mouths/mouths30.svg"
+    },
+    {
+      "id": "mouth-31",
+      "name": "Mouth 31",
+      "file": "mouths/mouth-31.svg",
+      "thumbnail": "mouths/mouth-31.svg",
+      "source": "mouths/mouths31.svg"
+    },
+    {
+      "id": "mouth-32",
+      "name": "Mouth 32",
+      "file": "mouths/mouth-32.svg",
+      "thumbnail": "mouths/mouth-32.svg",
+      "source": "mouths/mouths32.svg"
+    },
+    {
+      "id": "mouth-33",
+      "name": "Mouth 33",
+      "file": "mouths/mouth-33.svg",
+      "thumbnail": "mouths/mouth-33.svg",
+      "source": "mouths/mouths33.svg"
+    },
+    {
+      "id": "mouth-34",
+      "name": "Mouth 34",
+      "file": "mouths/mouth-34.svg",
+      "thumbnail": "mouths/mouth-34.svg",
+      "source": "mouths/mouths34.svg"
+    },
+    {
+      "id": "mouth-35",
+      "name": "Mouth 35",
+      "file": "mouths/mouth-35.svg",
+      "thumbnail": "mouths/mouth-35.svg",
+      "source": "mouths/mouths35.svg"
+    },
+    {
+      "id": "mouth-36",
+      "name": "Mouth 36",
+      "file": "mouths/mouth-36.svg",
+      "thumbnail": "mouths/mouth-36.svg",
+      "source": "mouths/mouths36.svg"
+    },
+    {
+      "id": "mouth-37",
+      "name": "Mouth 37",
+      "file": "mouths/mouth-37.svg",
+      "thumbnail": "mouths/mouth-37.svg",
+      "source": "mouths/mouths37.svg"
+    },
+    {
+      "id": "mouth-38",
+      "name": "Mouth 38",
+      "file": "mouths/mouth-38.svg",
+      "thumbnail": "mouths/mouth-38.svg",
+      "source": "mouths/mouths38.svg"
+    },
+    {
+      "id": "mouth-39",
+      "name": "Mouth 39",
+      "file": "mouths/mouth-39.svg",
+      "thumbnail": "mouths/mouth-39.svg",
+      "source": "mouths/mouths39.svg"
+    },
+    {
+      "id": "mouth-40",
+      "name": "Mouth 40",
+      "file": "mouths/mouth-40.svg",
+      "thumbnail": "mouths/mouth-40.svg",
+      "source": "mouths/mouths40.svg"
+    },
+    {
+      "id": "mouth-41",
+      "name": "Mouth 41",
+      "file": "mouths/mouth-41.svg",
+      "thumbnail": "mouths/mouth-41.svg",
+      "source": "mouths/mouths41.svg"
+    }
   ],
-
   "noses": [
-    { "id": "none", "name": "No Nose", "file": null },
-    { "id": "nose-dot", "name": "Dot", "file": "noses/nose-dot.svg" },
-    { "id": "nose-button", "name": "Button", "file": "noses/nose-button.svg" },
-    { "id": "nose-pointy", "name": "Pointy", "file": "noses/nose-pointy.svg" }
+    {
+      "id": "none",
+      "name": "No Nose",
+      "file": null
+    },
+    {
+      "id": "nose-dot",
+      "name": "Dot",
+      "file": "noses/nose-dot.svg"
+    },
+    {
+      "id": "nose-button",
+      "name": "Button",
+      "file": "noses/nose-button.svg"
+    },
+    {
+      "id": "nose-pointy",
+      "name": "Pointy",
+      "file": "noses/nose-pointy.svg"
+    }
   ],
-
-  "magicNumbers": [1, 2, 3, 4, 5, 6],
-
+  "magicNumbers": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+  ],
   "zodiac": [
-    { "id": "aries", "name": "Aries", "dates": "Mar 21 – Apr 19", "file": "zodiac/aries.svg" },
-    { "id": "taurus", "name": "Taurus", "dates": "Apr 20 – May 20", "file": "zodiac/taurus.svg" },
-    { "id": "gemini", "name": "Gemini", "dates": "May 21 – Jun 20", "file": "zodiac/gemini.svg" },
-    { "id": "cancer", "name": "Cancer", "dates": "Jun 21 – Jul 22", "file": "zodiac/cancer.svg" },
-    { "id": "leo", "name": "Leo", "dates": "Jul 23 – Aug 22", "file": "zodiac/leo.svg" },
-    { "id": "virgo", "name": "Virgo", "dates": "Aug 23 – Sep 22", "file": "zodiac/virgo.svg" },
-    { "id": "libra", "name": "Libra", "dates": "Sep 23 – Oct 22", "file": "zodiac/libra.svg" },
-    { "id": "scorpio", "name": "Scorpio", "dates": "Oct 23 – Nov 21", "file": "zodiac/scorpio.svg" },
-    { "id": "sagittarius", "name": "Sagittarius", "dates": "Nov 22 – Dec 21", "file": "zodiac/sagittarius.svg" },
-    { "id": "capricorn", "name": "Capricorn", "dates": "Dec 22 – Jan 19", "file": "zodiac/capricorn.svg" },
-    { "id": "aquarius", "name": "Aquarius", "dates": "Jan 20 – Feb 18", "file": "zodiac/aquarius.svg" },
-    { "id": "pisces", "name": "Pisces", "dates": "Feb 19 – Mar 20", "file": "zodiac/pisces.svg" }
+    {
+      "id": "aries",
+      "name": "Aries",
+      "dates": "Mar 21 – Apr 19",
+      "file": "zodiac/aries.svg"
+    },
+    {
+      "id": "taurus",
+      "name": "Taurus",
+      "dates": "Apr 20 – May 20",
+      "file": "zodiac/taurus.svg"
+    },
+    {
+      "id": "gemini",
+      "name": "Gemini",
+      "dates": "May 21 – Jun 20",
+      "file": "zodiac/gemini.svg"
+    },
+    {
+      "id": "cancer",
+      "name": "Cancer",
+      "dates": "Jun 21 – Jul 22",
+      "file": "zodiac/cancer.svg"
+    },
+    {
+      "id": "leo",
+      "name": "Leo",
+      "dates": "Jul 23 – Aug 22",
+      "file": "zodiac/leo.svg"
+    },
+    {
+      "id": "virgo",
+      "name": "Virgo",
+      "dates": "Aug 23 – Sep 22",
+      "file": "zodiac/virgo.svg"
+    },
+    {
+      "id": "libra",
+      "name": "Libra",
+      "dates": "Sep 23 – Oct 22",
+      "file": "zodiac/libra.svg"
+    },
+    {
+      "id": "scorpio",
+      "name": "Scorpio",
+      "dates": "Oct 23 – Nov 21",
+      "file": "zodiac/scorpio.svg"
+    },
+    {
+      "id": "sagittarius",
+      "name": "Sagittarius",
+      "dates": "Nov 22 – Dec 21",
+      "file": "zodiac/sagittarius.svg"
+    },
+    {
+      "id": "capricorn",
+      "name": "Capricorn",
+      "dates": "Dec 22 – Jan 19",
+      "file": "zodiac/capricorn.svg"
+    },
+    {
+      "id": "aquarius",
+      "name": "Aquarius",
+      "dates": "Jan 20 – Feb 18",
+      "file": "zodiac/aquarius.svg"
+    },
+    {
+      "id": "pisces",
+      "name": "Pisces",
+      "dates": "Feb 19 – Mar 20",
+      "file": "zodiac/pisces.svg"
+    }
   ],
-
   "backgrounds": [
-    { "id": "transparent", "name": "Transparent", "type": "transparent", "randomizable": false },
-    { "id": "solid", "name": "Solid Color", "type": "solid" },
-    { "id": "bg-grid", "name": "Graph Paper", "type": "svg", "file": "backgrounds/bg-grid.svg" },
-    { "id": "bg-meadow", "name": "Meadow", "type": "svg", "file": "backgrounds/bg-meadow.svg" },
-    { "id": "bg-night", "name": "Starry Night", "type": "svg", "file": "backgrounds/bg-night.svg" }
+    {
+      "id": "transparent",
+      "name": "Transparent",
+      "type": "transparent",
+      "randomizable": false
+    },
+    {
+      "id": "solid",
+      "name": "Solid Color",
+      "type": "solid"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-01",
+      "name": "Forest 1",
+      "type": "image",
+      "file": "backgrounds/bg-01.webp",
+      "thumbnail": "backgrounds/bg-01.webp",
+      "width": 142,
+      "height": 142,
+      "source": "backgrounds/Asset 1.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-02",
+      "name": "Forest 2",
+      "type": "image",
+      "file": "backgrounds/bg-02.webp",
+      "thumbnail": "backgrounds/bg-02.webp",
+      "width": 141,
+      "height": 141,
+      "source": "backgrounds/Asset 2.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-03",
+      "name": "Forest 3",
+      "type": "image",
+      "file": "backgrounds/bg-03.webp",
+      "thumbnail": "backgrounds/bg-03.webp",
+      "width": 141,
+      "height": 141,
+      "source": "backgrounds/Asset 3.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-04",
+      "name": "Forest 4",
+      "type": "image",
+      "file": "backgrounds/bg-04.webp",
+      "thumbnail": "backgrounds/bg-04.webp",
+      "width": 141,
+      "height": 141,
+      "source": "backgrounds/Asset 4.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-05",
+      "name": "Forest 5",
+      "type": "image",
+      "file": "backgrounds/bg-05.webp",
+      "thumbnail": "backgrounds/bg-05.webp",
+      "width": 142,
+      "height": 142,
+      "source": "backgrounds/Asset 5.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-06",
+      "name": "Forest 6",
+      "type": "image",
+      "file": "backgrounds/bg-06.webp",
+      "thumbnail": "backgrounds/bg-06.webp",
+      "width": 141,
+      "height": 141,
+      "source": "backgrounds/Asset 6.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-07",
+      "name": "Forest 7",
+      "type": "image",
+      "file": "backgrounds/bg-07.webp",
+      "thumbnail": "backgrounds/bg-07.webp",
+      "width": 141,
+      "height": 141,
+      "source": "backgrounds/Asset 7.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-08",
+      "name": "Forest 8",
+      "type": "image",
+      "file": "backgrounds/bg-08.webp",
+      "thumbnail": "backgrounds/bg-08.webp",
+      "width": 141,
+      "height": 141,
+      "source": "backgrounds/Asset 8.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-09",
+      "name": "Forest 9",
+      "type": "image",
+      "file": "backgrounds/bg-09.webp",
+      "thumbnail": "backgrounds/bg-09.webp",
+      "width": 142,
+      "height": 142,
+      "source": "backgrounds/Asset 9.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-10",
+      "name": "Forest 10",
+      "type": "image",
+      "file": "backgrounds/bg-10.webp",
+      "thumbnail": "backgrounds/bg-10.webp",
+      "width": 142,
+      "height": 142,
+      "source": "backgrounds/Asset 10.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-11",
+      "name": "Forest 11",
+      "type": "image",
+      "file": "backgrounds/bg-11.webp",
+      "thumbnail": "backgrounds/bg-11.webp",
+      "width": 142,
+      "height": 142,
+      "source": "backgrounds/Asset 11.png"
+    },
+    {
+      "base": "#fbf7ef",
+      "id": "bg-12",
+      "name": "Forest 12",
+      "type": "image",
+      "file": "backgrounds/bg-12.webp",
+      "thumbnail": "backgrounds/bg-12.webp",
+      "width": 142,
+      "height": 142,
+      "source": "backgrounds/Asset 12.png"
+    }
   ],
-
-  "solidColors": ["#d9e3cc", "#f6e7c8", "#f7d6d0", "#cfe3f2", "#e4d9f2", "#ffffff", "#2b2d3a", "#1a1a1a"]
+  "solidColors": [
+    "#d9e3cc",
+    "#f6e7c8",
+    "#f7d6d0",
+    "#cfe3f2",
+    "#e4d9f2",
+    "#ffffff",
+    "#2b2d3a",
+    "#1a1a1a"
+  ]
 }

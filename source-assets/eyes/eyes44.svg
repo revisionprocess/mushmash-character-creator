@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 83.19 18.26">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+        stroke: #0b1717;
+        stroke-linecap: round;
+        stroke-miterlimit: 10;
+      }
+
+      .cls-2 {
+        fill: #0b1717;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <g>
+        <ellipse class="cls-1" cx="13.35" cy="9.13" rx="12.85" ry="8.63"/>
+        <circle class="cls-2" cx="16.25" cy="9.13" r="1.78"/>
+      </g>
+      <g>
+        <ellipse class="cls-1" cx="69.84" cy="9.13" rx="12.85" ry="8.63"/>
+        <circle class="cls-2" cx="66.94" cy="9.13" r="1.78"/>
+      </g>
+    </g>
+  </g>
+</svg>

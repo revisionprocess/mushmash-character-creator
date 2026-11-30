@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 105.68 43.3">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #f3cd35;
+        stroke: #000;
+        stroke-miterlimit: 10;
+        stroke-width: 3px;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <g>
+        <ellipse class="cls-1" cx="82" cy="21.65" rx="26.29" ry="14.38" transform="translate(5.19 57.6) rotate(-39.88)"/>
+        <ellipse cx="80.82" cy="23.5" rx="5.1" ry="2.79" transform="translate(37.52 95.68) rotate(-75.25)"/>
+      </g>
+      <g>
+        <ellipse class="cls-1" cx="23.69" cy="21.65" rx="14.38" ry="26.29" transform="translate(-8.11 25.95) rotate(-50.12)"/>
+        <ellipse cx="24.86" cy="23.5" rx="2.79" ry="5.1" transform="translate(-5.17 7.11) rotate(-14.75)"/>
+      </g>
+    </g>
+  </g>
+</svg>

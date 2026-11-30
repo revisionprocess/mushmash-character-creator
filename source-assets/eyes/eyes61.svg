@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80.98 45.64">
+  <defs>
+    <style>
+      .cls-1 {
+        stroke: #0b1717;
+        stroke-miterlimit: 10;
+        stroke-width: 3.43px;
+      }
+
+      .cls-1, .cls-2 {
+        fill: #fff;
+      }
+
+      .cls-3 {
+        fill: #0b1717;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <path class="cls-1" d="M58.16,1.71c-7.4,0-13.9,3.81-17.67,9.58C36.72,5.52,30.22,1.71,22.82,1.71c-11.66,0-21.11,9.45-21.11,21.11s9.45,21.1,21.11,21.1c7.4,0,13.9-3.81,17.67-9.57,3.77,5.76,10.27,9.57,17.67,9.57,11.66,0,21.11-9.45,21.11-21.1S69.82,1.71,58.16,1.71Z"/>
+      <g>
+        <circle class="cls-3" cx="56.18" cy="22.82" r="8.63"/>
+        <circle class="cls-2" cx="53.97" cy="20.71" r="2.73"/>
+      </g>
+      <g>
+        <circle class="cls-3" cx="24.8" cy="22.82" r="8.63"/>
+        <circle class="cls-2" cx="27.01" cy="20.71" r="2.73"/>
+      </g>
+    </g>
+  </g>
+</svg>

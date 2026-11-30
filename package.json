@@ -8,7 +8,12 @@
     "start": "node scripts/serve.mjs 8080",
     "check": "node scripts/check-assets.mjs",
     "build": "node scripts/check-assets.mjs && node scripts/build.mjs",
-    "test": "node tests/e2e.mjs"
+    "test": "node tests/e2e.mjs",
+    "assets": "node scripts/import-assets.mjs"
   },
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "sharp": "^0.33.5",
+    "svgo": "^3.3.5"
+  }
 }

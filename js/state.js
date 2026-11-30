@@ -9,7 +9,8 @@
 export const FEATURES = ['eyes', 'mouth', 'nose'];
 export const RANDOMIZABLE = ['head', 'body', 'eyes', 'mouth', 'nose', 'color', 'number', 'zodiac', 'background'];
 
-const STORAGE_KEY = 'mushmash.v1.character';
+// v2: official art uses different ids and art-unit transforms, so V1 saves are not reused.
+const STORAGE_KEY = 'mushmash.v2.character';
 const PREFS_KEY = 'mushmash.v1.prefs';
 const HISTORY_LIMIT = 150;
 
@@ -53,7 +54,7 @@ export function sanitizeState(raw, lib) {
     const t = raw.transforms?.[f];
     if (t && typeof t === 'object') {
       s.transforms[f] = {
-        x: num(t.x, 0, -400, 400), y: num(t.y, 0, -400, 400),
+        x: num(t.x, 0, -150, 150), y: num(t.y, 0, -150, 150),
         s: num(t.s, 1, 0.25, 4), r: num(t.r, 0, -360, 360), f: !!t.f
       };
     }

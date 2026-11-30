@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Layer_2" data-name="Layer 2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 95.46 32.97">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #fff;
+      }
+
+      .cls-2 {
+        fill: #0b1717;
+      }
+    </style>
+  </defs>
+  <g id="Layer_1-2" data-name="Layer 1">
+    <g>
+      <g>
+        <path class="cls-2" d="M57.09,27.88c-.64-14.07,19.12-34.61,33.48-25.72,6.78,4.2,5.9,13.51,1.13,19.84-5.93,7.87-17.67,10.6-26.73,10.96C61.1,33.11,57.28,32.07,57.09,27.88Z"/>
+        <ellipse class="cls-1" cx="77.92" cy="11.69" rx="10.51" ry="6.33" transform="translate(7.97 47.96) rotate(-35.94)"/>
+      </g>
+      <g>
+        <path class="cls-2" d="M38.38,27.88C39.01,13.81,19.26-6.73,4.9,2.16-1.89,6.36-1,15.67,3.77,22c5.93,7.87,17.66,10.6,26.72,10.96C34.36,33.11,38.19,32.07,38.38,27.88Z"/>
+        <ellipse class="cls-1" cx="17.54" cy="11.69" rx="6.33" ry="10.51" transform="translate(-2.22 19.04) rotate(-54.06)"/>
+      </g>
+    </g>
+  </g>
+</svg>

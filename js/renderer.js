@@ -1,11 +1,14 @@
 /**
  * Layered SVG renderer.
  *
- * Coordinate system: one square 1000×1000 "canvas" (manifest.canvas.size).
- *   Heads, bodies and backgrounds are authored on that same artboard.
- *   The head is shifted so its `neck` anchor lands on the body's `neck` anchor.
- *   Facial features are authored on their own small artboards and are placed
- *   with their centre (or `anchor`) on the matching head anchor.
+ * Coordinate systems
+ *   Canvas: one square 1000×1000 (manifest.canvas.size) for background, badges and name.
+ *   Art units: heads, bodies and features keep their own Illustrator artboards (viewBox).
+ *     All official parts were drawn at one common scale, so they are joined 1:1:
+ *     the head is shifted so its `neck` anchor lands on the body's `neck` anchor,
+ *     and facial features are centred on the head's eyes/nose/mouth anchors.
+ *   The assembled character is then scaled by layout.character.scale (the same for
+ *     every combination) and centred inside layout.character.box.
  *
  * Layer order (back → front):
  *   background · body · head · eyes · nose · mouth · magic number · zodiac · name
@@ -33,13 +36,32 @@ function placeNative(svg, viewBox) {
   return svg;
 }
 
-/** Offset applied to the head so its neck meets the body's neck. */
+/** Offset (art units) applied to the head so its neck meets the body's neck. */
 export function headOffset(lib, state) {
   const head = lib.get('head', state.head);
   const body = lib.get('body', state.body);
-  const hn = head?.anchors?.neck || [500, 580];
-  const bn = body?.anchors?.neck || [500, 580];
+  const hn = head?.anchors?.neck || [0, 0];
+  // optional per-pair fine-tuning: body.neckOverrides[headId] = [x, y]
+  const bn = body?.neckOverrides?.[head?.id] || body?.anchors?.neck || [0, 0];
   return [bn[0] - hn[0], bn[1] - hn[1]];
+}
+
+/** Transform that scales the assembled head+body into the canvas, identical scale for every combination. */
+export function characterTransform(lib, state) {
+  const L = lib.manifest.layout.character || {};
+  const size = lib.manifest.canvas.size;
+  const [bx, by, bw, bh] = L.box || [0, 0, size, size];
+  const rects = [];
+  const body = lib.get('body', state.body);
+  const head = lib.get('head', state.head);
+  const bt = lib.template(body?.file), ht = lib.template(head?.file);
+  if (bt) rects.push(bt.viewBox);
+  if (ht) { const [dx, dy] = headOffset(lib, state); const [x, y, w, h] = ht.viewBox; rects.push([x + dx, y + dy, w, h]); }
+  if (!rects.length) return '';
+  const x0 = Math.min(...rects.map(r => r[0])), y0 = Math.min(...rects.map(r => r[1]));
+  const x1 = Math.max(...rects.map(r => r[0] + r[2])), y1 = Math.max(...rects.map(r => r[1] + r[3]));
+  const s = Math.min(L.scale || 1, bw / (x1 - x0), bh / (y1 - y0));
+  return `translate(${r2(bx + bw / 2)} ${r2(by + bh / 2)}) scale(${r2(s * 1000) / 1000}) translate(${r2(-(x0 + x1) / 2)} ${r2(-(y0 + y1) / 2)})`;
 }
 
 /** SVG transform string for a facial feature (in head coordinates). */
@@ -50,9 +72,10 @@ export function featureTransform(lib, state, slot, t = state.transforms[slot]) {
   if (!asset || !tpl) return '';
   const [vx, vy, vw, vh] = tpl.viewBox;
   const [cx, cy] = asset.anchor || [vx + vw / 2, vy + vh / 2];
-  const [ax, ay] = head?.anchors?.[slot] || [500, 480];
+  const [ax, ay] = head?.anchors?.[slot] || [0, 0];
   const [ox, oy] = asset.defaultOffset || [0, 0];
-  const s = (asset.defaultScale ?? 1) * (head?.featureScale ?? 1) * t.s;
+  const catScale = lib.manifest.featureDefaults?.[slot]?.scale ?? 1;
+  const s = catScale * (asset.defaultScale ?? 1) * (head?.featureScale ?? 1) * t.s;
   const rot = (asset.defaultRotation ?? 0) + t.r;
   return `translate(${r2(ax + ox + t.x)} ${r2(ay + oy + t.y)}) rotate(${r2(rot)}) scale(${r2(t.f ? -s : s)} ${r2(s)}) translate(${r2(-cx)} ${r2(-cy)})`;
 }
@@ -80,6 +103,14 @@ export function renderScene(lib, state) {
   const bg = lib.get('background', state.background);
   if (bg?.type === 'solid') {
     el('rect', { width: size, height: size, fill: state.bgColor }, bgLayer);
+  } else if (bg?.type === 'image') {
+    el('rect', { width: size, height: size, fill: bg.base || '#ffffff' }, bgLayer);
+    const href = lib.image(bg.file);
+    if (href) {
+      el('image', { href, x: 0, y: 0, width: size, height: size, preserveAspectRatio: 'xMidYMid slice' }, bgLayer);
+    } else {
+      bgLayer.setAttribute('data-loading', '');
+    }
   } else if (bg?.type === 'svg') {
     const art = lib.instantiate(bg.file, roles);
     if (art) {
@@ -91,12 +122,10 @@ export function renderScene(lib, state) {
     }
   } // transparent: nothing
 
-  // Character group (global position/scale from manifest.layout.character)
-  const c = L.character || {};
-  const character = el('g', {
-    'data-layer': 'character',
-    transform: `translate(${c.x || 0} ${c.y || 0}) translate(${size / 2} ${size / 2}) scale(${c.scale || 1}) translate(${-size / 2} ${-size / 2})`
-  }, root);
+  // Character group: art units → canvas, same scale for every combination
+  // (outer group = animation target; inner group = placement, so CSS animations never fight the SVG transform)
+  const characterWrap = el('g', { 'data-layer': 'character', class: 'mm-layer' }, root);
+  const character = el('g', { 'data-character': '', transform: characterTransform(lib, state) }, characterWrap);
 
   // 2. Body
   const bodyLayer = layer('body', character);

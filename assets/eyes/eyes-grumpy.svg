@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 140">
-  <title>Grumpy</title>
-  <path d="M62 38 L122 56" fill="none" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><path d="M238 38 L178 56" fill="none" stroke="#2a2321" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="95" cy="80" rx="15" ry="18" fill="#2a2321"/>
-  <ellipse cx="205" cy="80" rx="15" ry="18" fill="#2a2321"/>
-</svg>

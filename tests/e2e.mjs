@@ -51,7 +51,8 @@ async function openPage(contextOpts = {}, { fresh = true } = {}) {
   return { ctx, page };
 }
 const S = (page) => page.evaluate(() => window.MushMash.store.state);
-const commit = (page, patch) => page.evaluate(p => window.MushMash.store.commit(d => Object.assign(d, p)), patch);
+const settle = (page) => page.evaluate(() => window.MushMash.app.idle);
+const commit = (page, patch) => page.evaluate(async p => { window.MushMash.store.commit(d => Object.assign(d, p)); await window.MushMash.app.idle; }, patch);
 
 try {
   const { ctx, page } = await openPage();
@@ -61,58 +62,97 @@ try {
     assert(await page.locator('#preview svg.mm-scene').count() === 1, 'scene missing');
   });
 
-  await test('all 5 heads × 5 bodies render and connect at the neck', async () => {
-    const report = await page.evaluate(() => {
-      const { lib, store } = window.MushMash;
+  await test('official library is complete: 5 heads, 5 bodies, 64 eyes, 41 mouths, 12 backgrounds', async () => {
+    const n = await page.evaluate(() => {
+      const { lib } = window.MushMash;
+      return { heads: lib.list('head').length, bodies: lib.list('body').length, eyes: lib.list('eyes').length,
+        mouths: lib.list('mouth').length, bgs: lib.list('background').filter(b => b.type === 'image').length,
+        noses: lib.list('nose').length, zodiac: lib.list('zodiac').length };
+    });
+    assert(n.heads === 5 && n.bodies === 5 && n.eyes === 64 && n.mouths === 41 && n.bgs === 12, JSON.stringify(n));
+    assert(n.noses === 4 && n.zodiac === 12, 'noses/zodiac kept: ' + JSON.stringify(n));
+    for (const [tab, count] of [['eyes', 64], ['mouth', 41], ['background', 14], ['head', 5], ['body', 5]]) {
+      await page.click(`#tab-${tab}`);
+      assert(await page.locator('#panel .tile').count() === count, `${tab} tiles`);
+    }
+  });
+
+  await test('start-up loads only what is needed; eyes, mouths and backgrounds load on demand', async () => {
+    const { ctx: c2, page: p2 } = await openPage({}, { fresh: true });
+    const got = await p2.evaluate(() => performance.getEntriesByType('resource').map(r => r.name.replace(location.origin + '/', '')));
+    const fetched = (re) => got.filter(n => re.test(n) && !/\.svg$/.test(n) === false);
+    const eyesSvg = got.filter(n => /^assets\/eyes\//.test(n));
+    const bgFull = got.filter(n => /^assets\/backgrounds\//.test(n));
+    // the eyes tab is not open, so at most the selected eyes are fetched
+    assert(eyesSvg.length <= 1, `eyes fetched at start: ${eyesSvg.length}`);
+    assert(bgFull.length <= 1, `backgrounds fetched at start: ${bgFull.join(', ')}`);
+    // switching background fetches exactly that file once, and caches it
+    await p2.evaluate(async () => { const { store, app } = window.MushMash; store.commit(d => { d.background = 'bg-07'; }); await app.idle; store.commit(d => { d.background = 'bg-01'; }); await app.idle; store.commit(d => { d.background = 'bg-07'; }); await app.idle; });
+    const after = await p2.evaluate(() => performance.getEntriesByType('resource').map(r => r.name).filter(n => n.endsWith('backgrounds/bg-07.webp')).length);
+    assert(after === 1, `bg-07 fetched ${after} times`);
+    assert(await p2.locator('#preview [data-layer="background"] image').count() === 1, 'background image not drawn');
+    assert(p2.errors.length === 0, p2.errors.join(' | '));
+    await c2.close();
+  });
+
+  await test('all 5 heads × 5 bodies render, connect at the neck and fit the square', async () => {
+    const report = await page.evaluate(async () => {
+      const { lib, store, app } = window.MushMash;
       const out = [];
       for (const h of lib.list('head')) for (const b of lib.list('body')) {
-        store.commit(d => { d.head = h.id; d.body = b.id; });
+        store.commit(d => { d.head = h.id; d.body = b.id; d.name = ''; });
+        await app.idle;
         const scene = document.querySelector('#preview svg');
         const headG = scene.querySelector('[data-head]');
         const headArt = headG.querySelector(':scope > svg');
         const bodyArt = scene.querySelector('[data-layer="body"] > svg');
         const m = headG.transform.baseVal.consolidate().matrix;
-        const neckOK = Math.abs(h.anchors.neck[0] + m.e - b.anchors.neck[0]) < 0.01 && Math.abs(h.anchors.neck[1] + m.f - b.anchors.neck[1]) < 0.01;
-        const hb = headArt.getBBox(), bb = bodyArt.getBBox();
-        // head's lower edge must overlap the body's top edge (no floating heads / gaps)
-        const overlap = (hb.y + hb.height + m.f) - bb.y;
-        out.push({ combo: `${h.id}+${b.id}`, ok: !!headArt && !!bodyArt && neckOK && overlap > 5 && overlap < 120, overlap: Math.round(overlap) });
+        const bn = b.neckOverrides?.[h.id] || b.anchors.neck;
+        const neckOK = Math.abs(h.anchors.neck[0] + m.e - bn[0]) < 0.01 && Math.abs(h.anchors.neck[1] + m.f - bn[1]) < 0.01;
+        // whole character inside the canvas and clear of the bottom name strip
+        const ch = scene.querySelector('[data-character]').getBBox();
+        const ct = scene.querySelector('[data-character]').transform.baseVal.consolidate().matrix;
+        const x0 = ct.a * ch.x + ct.e, y0 = ct.d * ch.y + ct.f, x1 = x0 + ct.a * ch.width, y1 = y0 + ct.d * ch.height;
+        const inside = x0 >= 60 && y0 >= 60 && x1 <= 940 && y1 <= 875; // clear of the name banner
+        out.push({ combo: `${h.id}+${b.id}`, ok: !!headArt && !!bodyArt && neckOK && inside, box: [x0, y0, x1, y1].map(Math.round), scale: +ct.a.toFixed(3) });
       }
       return out;
     });
     const bad = report.filter(r => !r.ok);
     assert(report.length === 25, `expected 25 combos, got ${report.length}`);
-    assert(!bad.length, 'bad combos: ' + bad.map(b => `${b.combo}(${b.overlap})`).join(', '));
+    assert(!bad.length, 'bad combos: ' + bad.map(b => `${b.combo}${JSON.stringify(b.box)}`).join(', '));
+    assert(new Set(report.map(r => r.scale)).size === 1, 'every combination should use the same scale: ' + [...new Set(report.map(r => r.scale))]);
   });
 
-  await test('no duplicate SVG ids anywhere in the document', async () => {
-    for (const tab of ['mouth', 'background', 'head']) {
+  await test('no duplicate SVG ids and no leftover CSS classes anywhere in the document', async () => {
+    for (const tab of ['mouth', 'eyes', 'background', 'head']) {
       await page.click(`#tab-${tab}`);
-      await commit(page, { mouth: 'mouth-grin', background: 'bg-meadow' });
-      const dups = await page.evaluate(() => {
+      await commit(page, { mouth: 'mouth-38', eyes: 'eyes-57', background: 'bg-03' });
+      const r = await page.evaluate(() => {
         const seen = new Map();
         document.querySelectorAll('[id]').forEach(e => seen.set(e.id, (seen.get(e.id) || 0) + 1));
-        return [...seen].filter(([, n]) => n > 1).map(([id]) => id);
+        return { dups: [...seen].filter(([, n]) => n > 1).map(([id]) => id), styles: document.querySelectorAll('#preview svg style').length };
       });
-      assert(!dups.length, `${tab}: duplicate ids ${dups.join(', ')}`);
+      assert(!r.dups.length, `${tab}: duplicate ids ${r.dups.join(', ')}`);
+      assert(r.styles === 0, `${tab}: ${r.styles} <style> blocks inside the scene`);
     }
   });
 
   await test('facial features render with defaults and respond to every adjustment control', async () => {
-    await commit(page, { head: 'head-dome', body: 'body-sprout', eyes: 'eyes-wink', mouth: 'mouth-smile', nose: 'nose-button' });
+    await commit(page, { head: 'head-05', body: 'body-01', eyes: 'eyes-07', mouth: 'mouth-04', nose: 'nose-button' });
     for (const f of ['eyes', 'mouth', 'nose']) assert(await page.locator(`#preview [data-feature="${f}"] > svg`).count() === 1, `${f} missing`);
     await page.click('#tab-eyes');
     if (!(await page.locator('.adjust.is-open').count())) await page.click('.adjust-toggle');
+    await page.waitForTimeout(350);
     const t0 = await page.getAttribute('#preview [data-feature="eyes"]', 'transform');
     for (const a of ['right', 'right', 'down', 'bigger', 'cw', 'flip']) await page.click(`[data-adjust="${a}"]`);
     let t = (await S(page)).transforms.eyes;
-    assert(t.x === 12 && t.y === 6, `move wrong: ${JSON.stringify(t)}`);
+    assert(t.x === 6 && t.y === 3, `move wrong: ${JSON.stringify(t)}`);
     assert(t.s > 1.07 && t.s < 1.09, `scale wrong: ${t.s}`);
     assert(t.r === 5 && t.f === true, `rotate/flip wrong: ${JSON.stringify(t)}`);
     const t1 = await page.getAttribute('#preview [data-feature="eyes"]', 'transform');
     assert(t1 !== t0 && /scale\(-/.test(t1), 'DOM transform not updated / not flipped');
     for (const a of ['left', 'up', 'smaller', 'ccw']) await page.click(`[data-adjust="${a}"]`);
-    // other features untouched
     const s = await S(page);
     assert(s.transforms.mouth.x === 0 && s.transforms.nose.s === 1, 'other features were affected');
     await page.click('[data-adjust="reset"]');
@@ -130,31 +170,36 @@ try {
     await page.mouse.move(box.x + box.width / 2 + 30, box.y + box.height / 2 + 15, { steps: 6 });
     await page.mouse.up();
     const s = await S(page);
-    assert(s.transforms.mouth.x > 20 && s.transforms.mouth.y > 8, `drag not applied: ${JSON.stringify(s.transforms.mouth)}`);
+    assert(s.transforms.mouth.x > 8 && s.transforms.mouth.y > 4, `drag not applied: ${JSON.stringify(s.transforms.mouth)}`);
     assert(await page.evaluate(() => window.MushMash.app.tab) === 'mouth', 'dragging should select the Mouth tab');
     assert(await page.evaluate(() => window.MushMash.store.past.length) === undoDepth + 1, 'drag should be exactly one undo step');
   });
 
-  await test('colour changes recolour regions but preserve outlines, spots and faces', async () => {
+  await test('colour fills only the #CBCCCE regions; linework, whites and features untouched', async () => {
     for (const c of ['red', 'yellow', 'blue', 'green']) {
-      await commit(page, { color: c, head: 'head-dome' });
-      const r = await page.evaluate((cid) => {
-        const { lib } = window.MushMash;
-        const roles = lib.color(cid).roles;
-        const head = document.querySelector('#preview [data-head] > svg');
-        const cap = head.querySelector('[data-mm-color="primary"]');
-        const skin = head.querySelector('[data-mm-color="skin"]');
-        const spot = [...head.querySelectorAll('ellipse')].find(e => !e.hasAttribute('data-mm-color'));
-        const norm = v => { const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
-        return {
-          cap: getComputedStyle(cap).fill === norm(roles.primary),
-          capStroke: getComputedStyle(cap).stroke === norm('#2a2321'),
-          skin: getComputedStyle(skin).fill === norm(roles.skin),
-          spot: getComputedStyle(spot).fill === norm('#fff3df'),
-          eyes: getComputedStyle(document.querySelector('#preview [data-feature="eyes"] ellipse, #preview [data-feature="eyes"] path')).fill !== norm(roles.primary)
-        };
-      }, c);
-      assert(Object.values(r).every(Boolean), `${c}: ${JSON.stringify(r)}`);
+      for (const head of ['head-01', 'head-05']) {
+        await commit(page, { color: c, head, body: 'body-02', eyes: 'eyes-02', mouth: 'mouth-02' });
+        const r = await page.evaluate((cid) => {
+          const { lib } = window.MushMash;
+          const roles = lib.color(cid).roles;
+          const norm = v => { const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+          const P = norm(roles.primary), GREY = norm('#cbccce');
+          const parts = [document.querySelector('#preview [data-head] > svg'), document.querySelector('#preview [data-layer="body"] > svg')];
+          const shapes = parts.flatMap(p => [...p.querySelectorAll('path,circle,ellipse,rect,polygon')]);
+          const coloured = shapes.filter(e => e.hasAttribute('data-mm-color'));
+          const others = shapes.filter(e => !e.hasAttribute('data-mm-color'));
+          const feats = [...document.querySelectorAll('#preview [data-feature] *')];
+          return {
+            colouredCount: coloured.length,
+            allColoured: coloured.every(e => getComputedStyle(e).fill === P),
+            noGreyLeft: shapes.every(e => getComputedStyle(e).fill !== GREY),
+            othersUnchanged: others.every(e => getComputedStyle(e).fill !== P),
+            featuresUntouched: feats.every(e => !e.hasAttribute('data-mm-color') && getComputedStyle(e).fill !== P),
+            eyelidGreyKept: [...document.querySelectorAll('#preview [data-feature="eyes"] [fill="#d1d3d4"]')].every(e => getComputedStyle(e).fill === norm('#d1d3d4'))
+          };
+        }, c);
+        assert(r.colouredCount >= 2 && Object.entries(r).every(([k, v]) => k === 'colouredCount' || v), `${c}/${head}: ${JSON.stringify(r)}`);
+      }
     }
   });
 
@@ -185,23 +230,33 @@ try {
     assert(await page.locator('.grid-zodiac .tile').count() === 12, 'zodiac tiles');
   });
 
-  await test('backgrounds: transparent, solid (with colour) and illustrated', async () => {
+  await test('backgrounds: transparent, solid (with colour) and all 12 official backgrounds', async () => {
     await page.click('#tab-background');
-    await page.click('.tile[data-id="transparent"]');
+    await page.click('.tile[data-id="transparent"]'); await settle(page);
     assert(await page.locator('#preview [data-layer="background"] > *').count() === 0, 'transparent should be empty');
-    await page.click('.tile[data-id="solid"]');
-    await page.click('.swatch[data-color="#cfe3f2"]');
+    await page.click('.tile[data-id="solid"]'); await settle(page);
+    await page.click('.swatch[data-color="#cfe3f2"]'); await settle(page);
     assert(await page.getAttribute('#preview [data-layer="background"] rect', 'fill') === '#cfe3f2', 'solid colour');
-    for (const id of ['bg-grid', 'bg-meadow', 'bg-night']) {
-      await page.click(`.tile[data-id="${id}"]`);
-      const b = await page.evaluate(() => document.querySelector('#preview [data-layer="background"] > svg').getBoundingClientRect());
-      const p = await page.evaluate(() => document.querySelector('#preview').getBoundingClientRect());
-      assert(Math.abs(b.width - p.width) < 2 && Math.abs(b.height - p.height) < 2, `${id} does not fill the square`);
+    const thumbsOK = await page.evaluate(async () => {
+      const imgs = [...document.querySelectorAll('#panel .tile img.bg-img')];
+      await Promise.all(imgs.map(i => i.decode().catch(() => null)));
+      return imgs.length === 12 && imgs.every(i => i.naturalWidth > 0);
+    });
+    assert(thumbsOK, 'background thumbnails did not load');
+    for (let i = 1; i <= 12; i++) {
+      const id = `bg-${String(i).padStart(2, '0')}`;
+      await page.click(`.tile[data-id="${id}"]`); await settle(page);
+      const r = await page.evaluate(() => {
+        const img = document.querySelector('#preview [data-layer="background"] image');
+        const b = img?.getBoundingClientRect(), p = document.querySelector('#preview').getBoundingClientRect();
+        return img && { data: img.getAttribute('href').startsWith('data:image/webp'), fill: Math.abs(b.width - p.width) < 2 && Math.abs(b.height - p.height) < 2 };
+      });
+      assert(r && r.data && r.fill, `${id}: ${JSON.stringify(r)}`);
     }
   });
 
   await test('randomize changes things, keeps locked categories and the name', async () => {
-    await commit(page, { name: 'Morbo', head: 'head-spire', color: 'blue' });
+    await commit(page, { name: 'Morbo', head: 'head-03', color: 'blue' });
     await page.click('#tab-head'); await page.click('[data-action="lock"]');
     await page.click('#tab-color'); await page.click('[data-action="lock"]');
     assert(await page.locator('#tab-head.is-locked').count() === 1, 'lock badge not shown');
@@ -209,7 +264,7 @@ try {
     for (let i = 0; i < 12; i++) {
       await page.click('#randomize');
       const s = await S(page);
-      assert(s.head === 'head-spire' && s.color === 'blue', `locked category changed on roll ${i}`);
+      assert(s.head === 'head-03' && s.color === 'blue', `locked category changed on roll ${i}`);
       assert(s.name === 'Morbo', 'name overwritten');
       assert(s.transforms.eyes.x === 0 && s.transforms.mouth.s === 1, 'randomize should use default positions');
       seen.add(`${s.body}|${s.eyes}|${s.mouth}`);
@@ -240,19 +295,19 @@ try {
   });
 
   await test('undo / redo cover assets, colour, transforms and name', async () => {
-    await commit(page, { name: 'A', color: 'red', eyes: 'eyes-dots' });
+    await commit(page, { name: 'A', color: 'red', eyes: 'eyes-01' });
     await page.click('#tab-eyes');
-    await page.click('.tile[data-id="eyes-stars"]');
+    await page.click('.tile[data-id="eyes-30"]');
     await page.click('#tab-color');
     await page.click('.tile[data-id="green"]');
     await page.click('#tab-eyes');
     await page.click('[data-adjust="flip"]');
     let s = await S(page);
-    assert(s.eyes === 'eyes-stars' && s.color === 'green' && s.transforms.eyes.f, 'setup');
+    assert(s.eyes === 'eyes-30' && s.color === 'green' && s.transforms.eyes.f, 'setup');
     await page.click('#undo'); s = await S(page); assert(!s.transforms.eyes.f, 'undo transform');
     await page.click('#undo'); s = await S(page); assert(s.color === 'red', 'undo colour');
-    await page.click('#undo'); s = await S(page); assert(s.eyes === 'eyes-dots', 'undo asset');
-    await page.keyboard.press('Control+Shift+z'); s = await S(page); assert(s.eyes === 'eyes-stars', 'redo (keyboard)');
+    await page.click('#undo'); s = await S(page); assert(s.eyes === 'eyes-01', 'undo asset');
+    await page.keyboard.press('Control+Shift+z'); s = await S(page); assert(s.eyes === 'eyes-30', 'redo (keyboard)');
     await page.click('#redo'); await page.click('#redo'); s = await S(page);
     assert(s.color === 'green' && s.transforms.eyes.f, 'redo all');
     assert(await page.isDisabled('#redo'), 'redo should be disabled at the end');
@@ -271,7 +326,7 @@ try {
   });
 
   await test('character is saved locally and restored after reload', async () => {
-    await commit(page, { head: 'head-drippy', body: 'body-blob', color: 'yellow', number: 6, zodiac: 'pisces', background: 'bg-night', name: 'Gloop' });
+    await commit(page, { head: 'head-04', body: 'body-05', color: 'yellow', number: 6, zodiac: 'pisces', background: 'bg-07', name: 'Gloop', eyes: 'eyes-60', mouth: 'mouth-39' });
     await page.evaluate(() => window.MushMash.store.commit(d => { d.transforms.mouth = { x: 10, y: -4, s: 1.2, r: 15, f: true }; }));
     await page.evaluate(() => window.MushMash.store.toggleLock('zodiac'));
     const before = await S(page);
@@ -298,6 +353,30 @@ try {
     assert(r.alpha === 255, `expected opaque corner, got alpha ${r.alpha}`);
   });
 
+  await test('exported PNG matches the live preview (official background included)', async () => {
+    await commit(page, { background: 'bg-05', name: 'Match', showName: true, head: 'head-02', body: 'body-04' });
+    await page.click('#tab-zodiac'); // no selection ring in the preview
+    await settle(page);
+    await page.waitForSelector('#splash', { state: 'detached' }); // an earlier test reloaded the page
+    const shotBuf = await page.locator('#preview').screenshot();
+    const exported = await page.evaluate(async () => {
+      const { exportPNG } = await import('./js/export.js');
+      const { blob } = await exportPNG(document.querySelector('#preview svg'), 2048);
+      return [...new Uint8Array(await blob.arrayBuffer())];
+    });
+    const sharp = (await import('sharp')).default;
+    const meta = await sharp(shotBuf).metadata();
+    const W = meta.width, H = meta.height;
+    const a = await sharp(shotBuf).removeAlpha().raw().toBuffer();
+    // flatten on the preview's own checkerboard-free background (export is opaque here) and scale to match
+    const b = await sharp(Buffer.from(exported)).resize(W, H).flatten({ background: '#ffffff' }).removeAlpha().raw().toBuffer();
+    // the preview's rounded corners clip a few pixels: ignore a 12px border
+    let sum = 0, n = 0;
+    for (let y = 12; y < H - 12; y++) for (let x = 12; x < W - 12; x++) { const i = (y * W + x) * 3; for (let c = 0; c < 3; c++) { sum += Math.abs(a[i + c] - b[i + c]); n++; } }
+    const mean = sum / n;
+    assert(mean < 4, `export differs from preview: mean channel difference ${mean.toFixed(2)}`);
+  });
+
   await test('transparent export keeps real transparency and excludes UI helpers', async () => {
     await commit(page, { background: 'transparent' });
     await page.click('#tab-eyes'); // shows the selection ring in the preview
@@ -317,7 +396,7 @@ try {
   });
 
   await test('export dialog produces a downloadable file named after the Shroomie', async () => {
-    await commit(page, { background: 'bg-meadow', name: 'Gloop', showName: true });
+    await commit(page, { background: 'bg-03', name: 'Gloop', showName: true });
     await page.click('#export');
     await page.waitForSelector('#exportDialog .export-figure img', { timeout: 10000 });
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportDialog .export-actions .btn-primary')]);
@@ -374,8 +453,9 @@ try {
       assert(layout.panelHeight > 140, `panel too small (${layout.panelHeight}px)`);
       // tap a tab, tap a tile
       await m.tap('#tab-mouth');
-      await m.tap('.tile[data-id="mouth-chomp"]');
-      assert((await S(m)).mouth === 'mouth-chomp', 'tap select failed');
+      await m.tap('.tile[data-id="mouth-38"]');
+      assert((await S(m)).mouth === 'mouth-38', 'tap select failed');
+      await settle(m);
       const previewStill = await m.evaluate(() => { const p = document.querySelector('.preview-card').getBoundingClientRect(); return p.top >= 0 && p.bottom <= innerHeight; });
       assert(previewStill, 'preview scrolled out of view');
       // touch drag of a feature via CDP touch events
