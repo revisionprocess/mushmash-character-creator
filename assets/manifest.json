@@ -136,7 +136,9 @@
       },
       "colors": {
         "#cbccce": "primary"
-      }
+      },
+      "headOffsetY": 22,
+      "_headOffsetY": "Lowers the head (art units) for a compact chibi overlap, matched to Prowler/Brawler."
     },
     {
       "id": "body-02",
@@ -149,7 +151,9 @@
       },
       "colors": {
         "#cbccce": "primary"
-      }
+      },
+      "headOffsetY": 18,
+      "_headOffsetY": "Lowers the head (art units) for a compact chibi overlap, matched to Prowler/Brawler."
     },
     {
       "id": "body-03",
@@ -162,7 +166,9 @@
       },
       "colors": {
         "#cbccce": "primary"
-      }
+      },
+      "headOffsetY": 24,
+      "_headOffsetY": "Lowers the head (art units) for a compact chibi overlap, matched to Prowler/Brawler."
     },
     {
       "id": "body-04",

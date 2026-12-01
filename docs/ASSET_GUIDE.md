@@ -106,6 +106,14 @@ The head is moved so its `neck` lands exactly on the body's `neck`. Nothing is s
 "neckOverrides": { "head-01": [141, 146] }
 ```
 
+**Chibi overlap (`headOffsetY`):** a body can lower every head a little so it overlaps more of the body, in art units (positive = lower):
+
+```json
+{ "id": "body-01", "name": "Butterfly", "anchors": { "neck": [157, 84] }, "headOffsetY": 22 }
+```
+
+V5 values, matched by eye to the Prowler and Brawler (which have none): **Butterfly 22, Lotus Guardian 18, Meditator 24**. Eyes and mouth move with the head, and users' face adjustments are kept. It applies on top of `neck` and any `neckOverrides`.
+
 **Layering:** every body is drawn behind the head, and the head overlaps the top of the body. Eyes and mouths are always drawn on top of both.
 
 ### Measuring a body's socket
