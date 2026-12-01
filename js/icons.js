@@ -28,8 +28,6 @@ export const icons = {
   smaller: wrap('<circle cx="11" cy="11" r="7"/><path d="M8 11h6M20.5 20.5 16 16"/>'),
   rotateCW: wrap('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5"/><path d="M20 3.5v5h-5"/>'),
   rotateCCW: wrap('<path d="M4 12a8 8 0 1 0 2.4-5.7L4 8.5"/><path d="M4 3.5v5h5"/>'),
-  closer: wrap('<path d="M3 12h6M6 9l3 3-3 3M21 12h-6M18 9l-3 3 3 3"/>'),
-  wider: wrap('<path d="M9 12H3M6 9l-3 3 3 3M15 12h6M18 9l3 3-3 3"/>'),
   flip: wrap('<path d="M12 3v18" stroke-dasharray="2 3"/><path d="M8.5 7 3.5 17h5z"/><path d="M15.5 7l5 10h-5z"/>'),
   move: wrap('<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>'),
   sliders: wrap('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
