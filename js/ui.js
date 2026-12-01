@@ -1,6 +1,7 @@
 /**
- * Interface: category tabs, thumbnail libraries, feature adjustment controls,
- * direct dragging on the preview, finishing step (name + export), dialogs.
+ * Interface: a handheld-console style creator. Category buttons (right) choose a mode;
+ * the controller under the artboard (A/B, D-pad, rotate/flip, sliders) acts on that mode.
+ * Also: direct dragging on the preview, dialogs and the export flow.
  */
 import { icons } from './icons.js';
 import { renderScene, fitName, decorateFeatures, featureTransform, clampFeature, eyeSplit, SVG_NS } from './renderer.js';
@@ -8,17 +9,23 @@ import { FEATURES, RANDOMIZABLE, FEATURE_LIMITS, defaultState, identityTransform
 import { randomize, suggestName } from './random.js';
 import { exportPNG, safeFilename, saveFile, blobToDataURL, getDownloadsCapability, canShareFile, shareFile } from './export.js';
 
-/** Category definitions — order is the order shown in the UI. */
+/**
+ * Categories (order = order on screen).
+ *   option  — A/B (and the D-pad) step through a list; rotate/flip/sliders don't apply
+ *   feature — A/B step through designs; D-pad, rotate, flip, Scale (+ Spacing for eyes) adjust it
+ *   name    — the controller becomes a name field
+ */
 export const CATEGORIES = [
-  { key: 'color', label: 'Color', title: 'Choose a color', kind: 'color' },
-  { key: 'head', label: 'Head', title: 'Pick a head', kind: 'asset', thumb: 'fit' },
-  { key: 'body', label: 'Body', title: 'Pick a body', kind: 'asset', thumb: 'fit' },
-  { key: 'eyes', label: 'Eyes', title: 'Pick some eyes', kind: 'feature' },
-  { key: 'mouth', label: 'Mouth', title: 'Pick a mouth', kind: 'feature' },
-  { key: 'number', label: 'Number', title: 'Magic number', kind: 'number' },
-  { key: 'zodiac', label: 'Zodiac', title: 'Zodiac sign', kind: 'zodiac' },
-  { key: 'name', label: 'Name', title: 'Name & export', kind: 'finish' }
+  { key: 'color', label: 'Color', kind: 'option' },
+  { key: 'head', label: 'Head', kind: 'option' },
+  { key: 'body', label: 'Body', kind: 'option' },
+  { key: 'eyes', label: 'Eyes', kind: 'feature' },
+  { key: 'mouth', label: 'Mouth', kind: 'feature' },
+  { key: 'number', label: 'Number', kind: 'option' },
+  { key: 'zodiac', label: 'Zodiac', kind: 'option' },
+  { key: 'name', label: 'Name', kind: 'name' }
 ];
+const catOf = key => CATEGORIES.find(c => c.key === key);
 
 const MOVE_STEP = 3; // art units (≈5 canvas px at the default character scale)
 const SCALE_STEP = 1.08;
@@ -39,8 +46,7 @@ export class App {
     this.lib = lib;
     this.store = store;
     this.tab = CATEGORIES[0].key; // Color first
-    this.target = 'eyes';         // feature the command box under the artboard is editing
-    this.panelKey = '';
+    this.target = 'eyes';         // last facial feature edited (drives the selection ring)
     this.scene = null;
     this.drag = null;
     this.exportResult = null;
@@ -49,7 +55,6 @@ export class App {
       preview: $('#preview'),
       dock: $('#dock'),
       tabs: $('#tabs'),
-      panel: $('#panel'),
       undo: $('#undo'),
       redo: $('#redo'),
       randomize: $('#randomize'),
@@ -79,16 +84,14 @@ export class App {
   renderAll() {
     this.applyAccent();
     this.renderPreview();
-    this.renderPanel();
     this.updateChrome();
   }
 
   onChange(state, meta = {}) {
     this.updateDock();
-    if (meta.locks) { this.updateChrome(); this.renderPanel(); return; }
+    if (meta.locks) { this.updateChrome(); return; }
     this.applyAccent();
     this.renderPreview(meta);
-    this.renderPanel();
     this.updateChrome();
   }
 
@@ -165,7 +168,6 @@ export class App {
       const active = key === this.tab;
       btn.classList.toggle('is-active', active);
       btn.setAttribute('aria-selected', active);
-      btn.tabIndex = active ? 0 : -1;
       btn.classList.toggle('is-locked', store.locks.has(key));
     }
   }
@@ -176,259 +178,147 @@ export class App {
     const frag = document.createDocumentFragment();
     for (const cat of CATEGORIES) {
       const b = h('button', {
-        class: `tab${cat.kind === 'finish' ? ' tab-finish' : ''}`, role: 'tab', 'data-key': cat.key,
-        id: `tab-${cat.key}`, 'aria-controls': 'panel', type: 'button'
-      }, `<span class="tab-icon">${icons[cat.key]}</span><span class="tab-label">${cat.label}</span><span class="tab-lock" aria-hidden="true">${icons.lock}</span>`);
+        class: `tab${cat.kind === 'name' ? ' tab-finish' : ''}`, role: 'tab', 'data-key': cat.key,
+        id: `tab-${cat.key}`, 'aria-controls': 'dock', type: 'button'
+      }, `<span class="tab-label">${cat.label}</span><span class="tab-lock" aria-hidden="true">${icons.lock}</span>`);
       b.addEventListener('click', () => this.selectTab(cat.key));
       frag.appendChild(b);
     }
     this.el.tabs.replaceChildren(frag);
-    this.el.tabs.addEventListener('keydown', (e) => {
-      if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(e.key)) return;
-      const keys = CATEGORIES.map(c => c.key);
-      let i = keys.indexOf(this.tab);
-      if (e.key === 'Home') i = 0;
-      else if (e.key === 'End') i = keys.length - 1;
-      else i = (i + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + keys.length) % keys.length;
-      e.preventDefault();
-      this.selectTab(keys[i], true);
-    });
   }
 
   selectTab(key, focus = false) {
     if (this.tab === key) return;
     this.tab = key;
+    if (FEATURES.includes(key)) this.target = key;
     this.updateChrome();
-    this.renderPanel();
-    if (FEATURES.includes(key)) this.setTarget(key, false);
-    decorateFeatures(this.scene, this.ringSlot());
+    this.updateDock();
+    if (this.scene) decorateFeatures(this.scene, this.ringSlot());
     const btn = $(`#tab-${key}`);
     scrollWithin(this.el.tabs, btn, 'x');
     if (focus) btn?.focus();
+    if (key === 'name') setTimeout(() => this.el.dock.querySelector('#nameInput')?.focus({ preventScroll: true }), 0);
   }
 
-  /* ------------------------------------------------------------ panel */
+  /* ------------------------------------------------------------ options (what A/B step through) */
 
-  renderPanel() {
-    const cat = CATEGORIES.find(c => c.key === this.tab);
-    const s = this.store.state;
-    // Rebuild only when what thumbnails *look like* changes; otherwise just patch.
-    const key = [cat.key, s.color, cat.key === 'color' ? `${s.head}` : ''].join('|');
-    if (key !== this.panelKey) {
-      this.panelKey = key;
-      const scroller = this.el.panel;
-      const keepScroll = scroller.dataset.tab === cat.key ? scroller.scrollTop : 0;
-      scroller.replaceChildren(this.buildPanel(cat));
-      scroller.dataset.tab = cat.key;
-      scroller.setAttribute('aria-labelledby', `tab-${cat.key}`);
-      scroller.scrollTop = keepScroll;
-      requestAnimationFrame(() => {
-        this.fitThumbnails();
-        // long libraries (64 eyes…): bring the current pick into view when the tab opens
-        if (!keepScroll) scrollWithin(scroller, scroller.querySelector('.tile.is-selected'));
-      });
-    }
-    this.patchPanel(cat);
+  /** The list A/B cycle through in a category: [{ id, label }]. */
+  options(key) {
+    if (key === 'color') return this.lib.colors.map(c => ({ id: c.id, label: c.name }));
+    if (key === 'number') return this.lib.manifest.magicNumbers.map(n => ({ id: String(n), label: `Magic number ${n}` }));
+    return this.lib.list(key).filter(a => a.file).map(a => ({ id: a.id, label: a.name }));
+  }
+  currentId(key) { const v = this.store.state[key]; return key === 'number' ? String(v) : v; }
+
+  choose(key, id) {
+    this.store.commit(d => { d[key] = key === 'number' ? Number(id) : id; });
   }
 
-  buildPanel(cat) {
-    const wrap = h('div', { class: `panel-inner panel-${cat.kind}` });
-    const s = this.store.state;
-    if (cat.kind === 'finish') { wrap.appendChild(this.buildFinish()); return wrap; }
-
-    const header = h('div', { class: 'panel-head' });
-    const count = this.countFor(cat);
-    header.appendChild(h('div', { class: 'panel-title' }, `<h2>${cat.title}</h2><span class="count">${count}</span>`));
-    if (RANDOMIZABLE.includes(cat.key)) {
-      const lock = h('button', { class: 'lock-btn', type: 'button', 'data-action': 'lock', 'aria-pressed': 'false' });
-      lock.addEventListener('click', () => {
-        const locked = this.store.toggleLock(cat.key);
-        this.toast(locked ? `${cat.label} locked — Randomize will keep it.` : `${cat.label} unlocked.`);
-      });
-      header.appendChild(lock);
-    }
-    wrap.appendChild(header);
-
-    const grid = h('div', { class: `grid grid-${cat.kind}`, role: 'listbox', 'aria-label': cat.title });
-    const roles = this.lib.color(s.color).roles;
-    const add = (id, label, art, extraClass = '', sub = '') => {
-      const b = h('button', { class: `tile ${extraClass}`, type: 'button', role: 'option', 'data-id': id, title: label, 'aria-label': label });
-      const artBox = h('span', { class: 'tile-art' });
-      if (art) artBox.appendChild(art);
-      b.appendChild(artBox);
-      b.appendChild(h('span', { class: 'tile-label' }, `${esc(label)}${sub ? `<small>${esc(sub)}</small>` : ''}`));
-      b.appendChild(h('span', { class: 'tile-check', 'aria-hidden': 'true' }, icons.check));
-      b.addEventListener('click', () => this.choose(cat.key, id));
-      grid.appendChild(b);
-    };
-
-    if (cat.kind === 'asset' || cat.kind === 'feature') {
-      for (const a of this.lib.list(cat.key)) {
-        // Heads/bodies: live vector thumbnails in the chosen colour. Features: the optimised
-        // SVG file as a lazy <img> (tiny, cached, and reused when the part is picked).
-        const art = !a.file ? h('span', { class: 'tile-none' }, icons.none)
-          : cat.thumb === 'fit' ? this.thumb(a.file, roles, 1.12)
-          : a.thumbnail ? h('img', { src: `assets/${a.thumbnail}`, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })
-          : this.thumb(a.file, roles, 1.5);
-        add(a.id, a.name, art, a.file ? '' : 'tile-empty');
+  /** A = +1, B = −1. Wraps around. Preloads the neighbours so rapid presses stay snappy. */
+  step(dir) {
+    const key = this.tab;
+    if (catOf(key)?.kind === 'name') return;
+    const list = this.options(key);
+    if (!list.length) return;
+    const i = list.findIndex(o => o.id === this.currentId(key));
+    const next = list[((i < 0 ? 0 : i) + dir + list.length) % list.length];
+    this.choose(key, next.id);
+    if (FEATURES.includes(key) || key === 'head' || key === 'body') {
+      const j = list.findIndex(o => o.id === next.id);
+      for (const k of [j - 1, j + 1]) {
+        const o = list[(k + list.length) % list.length];
+        const file = this.lib.get(key, o.id)?.file;
+        if (file) this.lib.load(file);
       }
-    } else if (cat.kind === 'color') {
-      const head = this.lib.get('head', s.head);
-      for (const c of this.lib.colors) {
-        const art = head ? this.thumb(head.file, c.roles, 1.12) : null;
-        add(c.id, c.name, art, 'tile-color');
-        grid.lastChild.style.setProperty('--swatch', c.roles.primary);
-      }
-    } else if (cat.kind === 'number') {
-      for (const n of this.lib.manifest.magicNumbers) {
-        const art = h('span', { class: 'num-art' }, String(n));
-        add(String(n), `Number ${n}`, art, 'tile-number');
-      }
-    } else if (cat.kind === 'zodiac') {
-      for (const z of this.lib.list('zodiac')) add(z.id, z.name, this.thumb(z.file, roles, false), 'tile-zodiac', z.dates);
-    }
-    wrap.appendChild(grid);
-
-    return wrap;
-  }
-
-  countFor(cat) {
-    if (cat.kind === 'color') return `${this.lib.colors.length} colors`;
-    if (cat.kind === 'number') return 'Every Shroomie has one';
-    if (cat.kind === 'zodiac') return '12 signs';
-    const n = this.lib.list(cat.key).filter(a => a.file || a.type).length;
-    return `${n} ${n === 1 ? 'option' : 'options'}`;
-  }
-
-  patchPanel(cat) {
-    const s = this.store.state;
-    const p = this.el.panel;
-    const current = cat.kind === 'color' ? s.color : cat.kind === 'number' ? String(s.number) : s[cat.key];
-    p.querySelectorAll('.tile').forEach(t => {
-      const sel = t.dataset.id === current;
-      t.classList.toggle('is-selected', sel);
-      t.setAttribute('aria-selected', sel);
-    });
-    const lock = p.querySelector('[data-action="lock"]');
-    if (lock) {
-      const locked = this.store.locks.has(cat.key);
-      lock.setAttribute('aria-pressed', locked);
-      lock.classList.toggle('is-locked', locked);
-      lock.innerHTML = `${locked ? icons.lock : icons.unlock}<span>${locked ? 'Locked' : 'Lock'}</span>`;
-      lock.title = locked ? 'Unlock: Randomize may change this' : 'Lock: keep this when randomizing';
-    }
-    if (cat.kind === 'finish') {
-      const input = p.querySelector('#nameInput');
-      if (input && document.activeElement !== input) input.value = s.name;
-      const show = p.querySelector('#showName');
-      if (show) show.checked = s.showName;
-      const fn = p.querySelector('.filename');
-      if (fn) fn.textContent = safeFilename(s.name);
-      const sum = p.querySelector('.summary');
-      if (sum) sum.innerHTML = this.summaryHTML();
     }
   }
 
-  /** Build a thumbnail <svg>. `fit` (a padding factor) crops it around the drawn artwork. */
-  thumb(file, roles, fit, thumbnailPath, cover = false) {
-    if (thumbnailPath) return h('img', { src: `assets/${thumbnailPath}`, alt: '', loading: 'lazy', draggable: 'false' });
-    const tpl = this.lib.template(file);
-    if (!tpl) return h('span', { class: 'tile-none' }, icons.none);
-    const art = this.lib.instantiate(file, roles);
-    const [x, y, w, hh] = tpl.viewBox;
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    svg.setAttribute('viewBox', tpl.viewBox.join(' '));
-    svg.setAttribute('preserveAspectRatio', cover ? 'xMidYMid slice' : 'xMidYMid meet');
-    svg.setAttribute('aria-hidden', 'true');
-    art.setAttribute('x', x); art.setAttribute('y', y); art.setAttribute('width', w); art.setAttribute('height', hh);
-    const g = document.createElementNS(SVG_NS, 'g');
-    g.appendChild(art);
-    svg.appendChild(g);
-    if (fit) { svg.dataset.fit = file; svg.dataset.pad = fit; }
-    return svg;
+  /** Reset for the active category: faces lose their adjustments (design kept); others go to the default. */
+  resetCategory() {
+    const key = this.tab;
+    if (FEATURES.includes(key)) return this.adjust(key, 'reset');
+    const def = defaultState(this.lib)[key];
+    if (def !== undefined && def !== this.store.state[key]) this.store.commit(d => { d[key] = def; });
   }
 
-  /** Crop head/body thumbnails to their drawn bounds (measured once per file). */
-  fitThumbnails() {
-    this._bbox ??= new Map();
-    this.el.panel.querySelectorAll('svg[data-fit]').forEach(svg => {
-      const file = svg.dataset.fit;
-      const pad = Number(svg.dataset.pad) || 1.12;
-      const key = `${file}|${pad}`;
-      let vb = this._bbox.get(key);
-      if (!vb) {
-        try {
-          const b = svg.firstChild.getBBox();
-          if (!b.width) return;
-          const side = Math.max(b.width, b.height, 40) * pad;
-          vb = [b.x + b.width / 2 - side / 2, b.y + b.height / 2 - side / 2, side, side].map(n => Math.round(n));
-          this._bbox.set(key, vb);
-        } catch { return; }
-      }
-      svg.setAttribute('viewBox', vb.join(' '));
-    });
+  /** Random for the active category only (never the name). */
+  randomCategory() {
+    const key = this.tab;
+    if (catOf(key)?.kind === 'name') return;
+    const pool = this.options(key).filter(o => o.id !== this.currentId(key));
+    if (pool.length) this.choose(key, pool[Math.floor(Math.random() * pool.length)].id);
   }
 
-  /* ------------------------------------------------------------ command box (dock) */
+  /* ------------------------------------------------------------ controller (dock) */
 
-  /** Selection ring: shown while a feature tab is open or the command box is in use. */
+  /** Selection ring: shown while a feature is being edited. */
   ringSlot() {
-    return FEATURES.includes(this.tab) || this._dockActive || this.drag ? this.target : null;
+    return FEATURES.includes(this.tab) ? this.tab : this.drag ? this.target : null;
   }
 
-  setTarget(slot, redraw = true) {
+  setTarget(slot) {
     if (!FEATURES.includes(slot)) return;
     this.target = slot;
-    this.updateDock();
-    if (redraw && this.scene) decorateFeatures(this.scene, this.ringSlot());
+    if (this.tab !== slot) this.selectTab(slot);
   }
 
   /**
-   * The transformation command box, docked directly under the artboard so a part can be
-   * picked in the panel and adjusted without scrolling. One box for both features.
+   * The handheld-style controller under the artboard (one layout for every category):
+   *   [Reset] [Random]                     readout  n / total
+   *   D-pad                     (A)
+   *                                   (B)
+   *                         [↺] [↻] [Flip]
+   *   Scale  ─────────────●──────
+   *   Spacing ─────────●─────────
+   * In Name mode the middle area becomes a name field (same height: nothing jumps).
    */
   buildDock() {
     const dock = this.el.dock;
-    const btn = (action, inner, label, opts = {}) => {
+    const pad = (action, inner, label, opts = {}) => {
       const b = h('button', { class: `pad-btn ${opts.cls || ''}`, type: 'button', 'data-adjust': action, 'aria-label': label, title: label }, inner);
-      this.bindRepeat(b, (n) => this.adjust(this.target, action, n), opts.repeat ?? true);
+      this.bindRepeat(b, (n) => this.control(action, n), opts.repeat ?? true);
       return b;
     };
 
-    // Row 1 — which feature · Reset · Random
     const top = h('div', { class: 'dock-row dock-top' });
-    const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Feature to adjust' });
-    for (const slot of FEATURES) {
-      const b = h('button', { class: 'seg-btn', type: 'button', role: 'radio', 'data-target': slot },
-        `${icons[slot]}<span>${slot === 'eyes' ? 'Eyes' : 'Mouth'}</span>`);
-      b.addEventListener('click', () => this.setTarget(slot));
-      seg.appendChild(b);
-    }
-    const reset = h('button', { class: 'act-btn', type: 'button', 'data-adjust': 'reset', title: 'Reset this feature’s position, size, rotation, flip and spacing' }, `${icons.reset}<span>Reset</span>`);
-    reset.addEventListener('click', () => this.adjust(this.target, 'reset'));
-    const random = h('button', { class: 'act-btn', type: 'button', 'data-action': 'feature-random', title: 'Pick a different design for this feature' }, `${icons.dice}<span>Random</span>`);
-    random.addEventListener('click', () => this.randomFeature(this.target));
-    top.append(seg, h('span', { class: 'dock-spacer' }), reset, random);
+    const reset = h('button', { class: 'act-btn', type: 'button', 'data-action': 'cat-reset' }, `${icons.reset}<span>Reset</span>`);
+    reset.addEventListener('click', () => this.resetCategory());
+    const random = h('button', { class: 'act-btn', type: 'button', 'data-action': 'cat-random' }, `${icons.dice}<span>Random</span>`);
+    random.addEventListener('click', () => this.randomCategory());
+    const lock = h('button', { class: 'lock-mini', type: 'button', 'data-action': 'lock', 'aria-pressed': 'false' });
+    lock.addEventListener('click', () => {
+      const locked = this.store.toggleLock(this.tab);
+      this.toast(locked ? `${catOf(this.tab).label} locked — Randomize will keep it.` : `${catOf(this.tab).label} unlocked.`);
+    });
+    const readout = h('div', { class: 'readout', 'aria-live': 'polite' }, '<span class="ro-label"></span><span class="ro-count"></span>');
+    top.append(reset, random, h('span', { class: 'dock-spacer' }), readout, lock);
 
-    // Row 2 — D-pad (one controller piece, four buttons) · rotate left · rotate right · flip
-    const mid = h('div', { class: 'dock-row dock-mid' });
-    const dpad = h('div', { class: 'dpad', role: 'group', 'aria-label': 'Move' });
+    const mid = h('div', { class: 'dock-mid' });
+    const dpad = h('div', { class: 'dpad', role: 'group', 'aria-label': 'Direction pad' });
     dpad.append(
-      btn('up', icons.up, 'Move up', { cls: 'd-up' }),
-      btn('left', icons.left, 'Move left', { cls: 'd-left' }),
+      pad('up', icons.up, 'Up', { cls: 'd-up' }),
+      pad('left', icons.left, 'Left', { cls: 'd-left' }),
       h('span', { class: 'd-center', 'aria-hidden': 'true' }),
-      btn('right', icons.right, 'Move right', { cls: 'd-right' }),
-      btn('down', icons.down, 'Move down', { cls: 'd-down' })
+      pad('right', icons.right, 'Right', { cls: 'd-right' }),
+      pad('down', icons.down, 'Down', { cls: 'd-down' })
     );
+    const ab = h('div', { class: 'ab' });
+    const abBtn = (letter, dir, label) => {
+      const b = h('button', { class: `ab-btn ab-${letter.toLowerCase()}`, type: 'button', 'data-action': letter, 'aria-label': label, title: label }, `<span>${letter}</span>`);
+      this.bindRepeat(b, () => this.step(dir), false);
+      return b;
+    };
+    ab.append(abBtn('A', 1, 'Next option'), abBtn('B', -1, 'Previous option'));
     const turn = h('div', { class: 'turn', role: 'group', 'aria-label': 'Rotate and flip' });
     turn.append(
-      btn('ccw', icons.rotateCCW, 'Rotate left', { cls: 'big-btn' }),
-      btn('cw', icons.rotateCW, 'Rotate right', { cls: 'big-btn' }),
-      btn('flip', `${icons.flip}<span>Flip</span>`, 'Flip horizontally', { cls: 'big-btn big-text', repeat: false })
+      pad('ccw', icons.rotateCCW, 'Rotate left'),
+      pad('cw', icons.rotateCW, 'Rotate right'),
+      pad('flip', '<span>Flip</span>', 'Flip horizontally', { cls: 'pad-word', repeat: false })
     );
-    mid.append(dpad, turn);
+    const right = h('div', { class: 'dock-right' });
+    right.append(ab, turn);
+    mid.append(dpad, right);
 
-    // Rows 3–4 — sliders (one undo step per drag: releasing closes the step)
     const endGesture = () => { this.store._coalesce = null; };
     const sliderRow = (label, cls, attrs) => {
       const row = h('label', { class: `dock-row dock-slider ${cls}` }, `<span class="dock-label">${label}</span>`);
@@ -439,61 +329,121 @@ export class App {
     };
     const scale = sliderRow('Scale', 'dock-scale', { min: 0, max: 1000, step: 1, 'aria-label': 'Scale' });
     scale.input.addEventListener('input', () => {
-      const slot = this.target, v = sliderToScale(Number(scale.input.value));
+      const slot = this.tab;
+      if (!FEATURES.includes(slot)) return;
+      const v = sliderToScale(Number(scale.input.value));
       this.store.commit(d => { d.transforms[slot] = clampFeature(this.lib, d, slot, { ...d.transforms[slot], s: v }); }, { coalesce: `size-${slot}`, meta: { drag: true } });
     });
     const spacing = sliderRow('Spacing', 'dock-spacing', { min: -100, max: 100, step: 1, 'aria-label': 'Eye spacing', list: 'mm-sp-ticks' });
     spacing.input.addEventListener('input', () => {
-      if (this.target !== 'eyes') return;
-      const v = Math.abs(Number(spacing.input.value)) <= 3 ? 0 : Number(spacing.input.value) / 100; // gentle snap to "as drawn"
+      if (this.tab !== 'eyes') return;
+      const v = Math.abs(Number(spacing.input.value)) <= 3 ? 0 : Number(spacing.input.value) / 100;
       this.store.commit(d => { d.transforms.eyes.sp = v; }, { coalesce: 'eye-spacing', meta: { drag: true } });
     });
     spacing.row.appendChild(h('datalist', { id: 'mm-sp-ticks' }, '<option value="0"></option>'));
+    const controls = h('div', { class: 'dock-controls' });
+    controls.append(mid, scale.row, spacing.row);
 
-    dock.replaceChildren(top, mid, scale.row, spacing.row);
-    // the selection ring shows while the panel is in use
-    const ring = () => decorateFeatures(this.scene, this.ringSlot());
-    dock.addEventListener('pointerenter', () => { this._dockActive = true; ring(); });
-    dock.addEventListener('pointerleave', () => { this._dockActive = dock.contains(document.activeElement); ring(); });
-    dock.addEventListener('focusin', () => { this._dockActive = true; ring(); });
-    dock.addEventListener('focusout', (e) => { if (!dock.contains(e.relatedTarget)) { this._dockActive = false; ring(); } });
+    // Name mode: same footprint as the controls
+    const name = h('div', { class: 'dock-name', hidden: true });
+    name.innerHTML = `
+      <label class="name-field">
+        <span class="dock-label">Name</span>
+        <input id="nameInput" type="text" maxlength="40" placeholder="Name your Shroomie" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done">
+      </label>
+      <div class="name-tools">
+        <label class="switch-row"><span>Show name on artwork</span><input id="showName" type="checkbox" role="switch"><span class="switch" aria-hidden="true"><span></span></span></label>
+        <button class="act-btn suggest" type="button" title="Suggest a name">${icons.dice}<span>Suggest</span></button>
+      </div>
+      <p class="name-file">Saves as <b class="filename"></b></p>`;
+    const input = name.querySelector('#nameInput');
+    input.addEventListener('input', () => this.store.commit(d => { d.name = input.value; }, { coalesce: 'name', meta: { typing: true } }));
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
+    name.querySelector('#showName').addEventListener('change', e => this.store.commit(d => { d.showName = e.target.checked; }));
+    name.querySelector('.suggest').addEventListener('click', () => { const n = suggestName(); this.store.commit(d => { d.name = n; d.showName = true; }); input.value = n; });
+
+    const body = h('div', { class: 'dock-body' });
+    body.append(controls, name);
+    dock.replaceChildren(top, body);
     this.updateDock();
   }
 
-  /** Reflect the current target + its own saved values in the panel (nothing is reset on switch). */
+  /** D-pad, rotate and flip — what they do depends on the active category. */
+  control(action, n) {
+    const key = this.tab, kind = catOf(key)?.kind;
+    if (kind === 'feature') return this.adjust(key, action, n);
+    if (kind === 'option' && ['up', 'down', 'left', 'right'].includes(action)) {
+      if (n && n % 3) return; // holding a direction browses at a calm pace
+      this.step(action === 'right' || action === 'down' ? 1 : -1);
+    }
+  }
+
+  /** Reflect the active category + state in the controller. */
   updateDock() {
     const dock = this.el.dock;
     if (!dock?.firstChild) return;
-    const s = this.store.state, slot = this.target, t = s.transforms[slot];
-    dock.dataset.target = slot;
-    dock.querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.target === slot));
-    const isDefault = (x) => x.x === 0 && x.y === 0 && x.s === 1 && x.r === 0 && !x.f && !(x.sp || 0);
-    dock.querySelector('[data-adjust="reset"]').disabled = isDefault(t);
-    dock.querySelector('[data-adjust="flip"]').setAttribute('aria-pressed', t.f);
-    const scale = dock.querySelector('.dock-scale input');
-    if (document.activeElement !== scale) scale.value = scaleToSlider(t.s);
-    scale.setAttribute('aria-valuetext', `${Math.round(t.s * 100)}%`);
-    scale.title = `${slot === 'eyes' ? 'Eyes' : 'Mouth'} size: ${Math.round(t.s * 100)}%`;
-    // spacing: eyes only, and only for designs whose two eyes are separate pieces
-    const split = eyeSplit(this.lib, this.lib.get('eyes', s.eyes));
-    const can = slot === 'eyes' && split.ok;
-    const row = dock.querySelector('.dock-spacing');
-    const sp = row.querySelector('input');
-    sp.disabled = !can;
-    row.classList.toggle('is-disabled', !can);
-    row.title = slot !== 'eyes' ? 'Spacing adjusts the eyes — switch to Eyes'
-      : split.ok || split.reason === 'loading' ? 'Move the eyes closer together or farther apart'
-      : 'These eyes are drawn as one piece, so their spacing can’t change';
-    if (document.activeElement !== sp) sp.value = Math.round((s.transforms.eyes.sp || 0) * 100);
-  }
+    const s = this.store.state, key = this.tab, kind = catOf(key)?.kind;
+    const isFace = kind === 'feature', isName = kind === 'name';
+    dock.dataset.mode = kind; dock.dataset.cat = key;
 
-  /** Panel "Random": a different design for the active feature only (its adjustments are kept). */
-  randomFeature(slot) {
-    const ids = this.lib.list(slot).filter(a => a.randomizable !== false).map(a => a.id);
-    const pool = ids.filter(id => id !== this.store.state[slot]);
-    if (!pool.length) return;
-    const id = pool[Math.floor(Math.random() * pool.length)];
-    this.store.commit(d => { d[slot] = id; });
+    // readout: current option + counter
+    const list = isName ? [] : this.options(key);
+    const i = list.findIndex(o => o.id === this.currentId(key));
+    let label = isName ? 'Name' : (list[i]?.label ?? '—');
+
+    if (key === 'zodiac') { const z = this.lib.get('zodiac', s.zodiac); label = `${z?.name ?? '—'}`; }
+    if (key === 'number') label = `Number ${s.number}`;
+    dock.querySelector('.ro-label').textContent = label;
+    const suit = key === 'color' ? `${this.lib.suitFor(s.color)?.name ?? ''} · ` : '';
+    dock.querySelector('.ro-count').textContent = isName ? '' : `${suit}${i + 1} / ${list.length}`;
+
+    // top row
+    const reset = dock.querySelector('[data-action="cat-reset"]'), random = dock.querySelector('[data-action="cat-random"]');
+    reset.disabled = isName || (isFace ? isDefaultT(s.transforms[key]) : defaultState(this.lib)[key] === s[key]);
+    reset.title = isFace ? `Reset the ${key}’ position, size, rotation, flip${key === 'eyes' ? ' and spacing' : ''}` : `Back to the default ${catOf(key)?.label.toLowerCase()}`;
+    random.disabled = isName;
+    random.title = `Random ${catOf(key)?.label.toLowerCase()}`;
+    const lock = dock.querySelector('[data-action="lock"]');
+    const lockable = RANDOMIZABLE.includes(key), locked = this.store.locks.has(key);
+    lock.hidden = !lockable;
+    lock.setAttribute('aria-pressed', locked);
+    lock.innerHTML = locked ? icons.lock : icons.unlock;
+    lock.title = locked ? 'Locked: Randomize keeps this. Click to unlock' : 'Lock: keep this when you press Randomize';
+    lock.setAttribute('aria-label', lock.title);
+
+    // controls vs name field
+    dock.querySelector('.dock-controls').toggleAttribute('inert', isName);
+    dock.querySelector('.dock-controls').classList.toggle('is-hidden', isName);
+    dock.querySelector('.dock-name').hidden = !isName;
+    dock.querySelectorAll('.ab-btn').forEach(b => { b.disabled = isName; });
+    dock.querySelectorAll('.dpad .pad-btn').forEach(b => { b.disabled = isName; });
+    const dirs = { up: 'Up', down: 'Down', left: 'Left', right: 'Right' };
+    dock.querySelectorAll('.dpad .pad-btn').forEach(b => {
+      const a = b.dataset.adjust;
+      b.title = isFace ? `Move ${key} ${a}` : (a === 'right' || a === 'down' ? 'Next option' : 'Previous option');
+      b.setAttribute('aria-label', isFace ? `Move ${dirs[a].toLowerCase()}` : b.title);
+    });
+    dock.querySelectorAll('.turn .pad-btn').forEach(b => { b.disabled = !isFace; });
+    const t = isFace ? s.transforms[key] : null;
+    dock.querySelector('[data-adjust="flip"]').setAttribute('aria-pressed', !!t?.f);
+    const scale = dock.querySelector('.dock-scale input');
+    scale.disabled = !isFace;
+    dock.querySelector('.dock-scale').classList.toggle('is-disabled', !isFace);
+    if (document.activeElement !== scale) scale.value = scaleToSlider(t ? t.s : 1);
+    scale.setAttribute('aria-valuetext', t ? `${Math.round(t.s * 100)}%` : 'not used here');
+    const split = eyeSplit(this.lib, this.lib.get('eyes', s.eyes));
+    const canSp = key === 'eyes' && split.ok;
+    const spRow = dock.querySelector('.dock-spacing'), sp = spRow.querySelector('input');
+    sp.disabled = !canSp;
+    spRow.classList.toggle('is-disabled', !canSp);
+    spRow.title = key !== 'eyes' ? 'Spacing is for the eyes' : canSp || split.reason === 'loading' ? 'Move the eyes closer together or farther apart' : 'These eyes are drawn as one piece, so their spacing can’t change';
+    if (document.activeElement !== sp) sp.value = key === 'eyes' ? Math.round((s.transforms.eyes.sp || 0) * 100) : 0;
+
+    // name field
+    const input = dock.querySelector('#nameInput');
+    if (document.activeElement !== input) input.value = s.name;
+    dock.querySelector('#showName').checked = s.showName;
+    dock.querySelector('.filename').textContent = safeFilename(s.name);
   }
 
   /**
@@ -554,62 +504,6 @@ export class App {
       d.transforms[slot] = t;
     }, { coalesce: ['flip', 'reset'].includes(action) ? null : `adjust-${slot}-${action}`, meta: { drag: true } });
   }
-
-  buildFinish() {
-    const s = this.store.state;
-    const box = h('div', { class: 'finish' });
-    box.innerHTML = `
-      <div class="finish-step">Final step</div>
-      <h2 class="finish-title">Name your Shroomie</h2>
-      <div class="name-field">
-        <input id="nameInput" type="text" maxlength="40" placeholder="e.g. Sir Puffkins" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-label="Shroomie name">
-        <button class="icon-btn suggest" type="button" title="Suggest a name" aria-label="Suggest a name">${icons.dice}</button>
-      </div>
-      <label class="switch-row">
-        <span>Show name on artwork</span>
-        <input id="showName" type="checkbox" role="switch">
-        <span class="switch" aria-hidden="true"><span></span></span>
-      </label>
-      <div class="summary"></div>
-      <button class="btn btn-primary btn-xl" type="button" data-action="export">${icons.download}<span>Export PNG</span></button>
-      <p class="export-meta">2048 × 2048 · lossless PNG · <span class="filename"></span></p>`;
-    const input = box.querySelector('#nameInput');
-    input.value = s.name;
-    input.addEventListener('input', () => this.store.commit(d => { d.name = input.value; }, { coalesce: 'name', meta: { typing: true } }));
-    input.addEventListener('keydown', e => { if (e.key === 'Enter') input.blur(); });
-    box.querySelector('.suggest').addEventListener('click', () => {
-      const n = suggestName();
-      this.store.commit(d => { d.name = n; d.showName = true; });
-      input.value = n;
-    });
-    box.querySelector('#showName').addEventListener('change', e => this.store.commit(d => { d.showName = e.target.checked; }));
-    box.querySelector('[data-action="export"]').addEventListener('click', () => this.openExport());
-    return box;
-  }
-
-  summaryHTML() {
-    const s = this.store.state;
-    const c = this.lib.color(s.color);
-    const z = this.lib.get('zodiac', s.zodiac);
-    const chip = (label, val, sw) => `<span class="chip">${sw ? `<i style="background:${sw}"></i>` : ''}<b>${esc(label)}</b>${esc(val)}</span>`;
-    return [
-      chip('Head', this.lib.get('head', s.head)?.name ?? '—'),
-      chip('Body', this.lib.get('body', s.body)?.name ?? '—'),
-      chip('', c.name, c.roles.primary),
-      chip('No.', String(s.number)),
-      chip('', z?.name ?? '—')
-    ].join('');
-  }
-
-  choose(slot, id) {
-    if (FEATURES.includes(slot)) this.setTarget(slot); // picking eyes/mouth from the library points the panel at it
-    this.store.commit(d => {
-      if (slot === 'color') d.color = id;
-      else if (slot === 'number') d.number = Number(id);
-      else d[slot] = id;
-    });
-  }
-
   /* ------------------------------------------------------------ preview drag */
 
   bindPreviewDrag() {
@@ -630,7 +524,7 @@ export class App {
       };
       host.setPointerCapture(e.pointerId);
       host.classList.add('is-dragging');
-      this.setTarget(slot, false); // the command box follows whatever you grab
+      this.setTarget(slot); // grabbing a feature switches to its category
       decorateFeatures(this.scene, slot);
     });
     host.addEventListener('pointermove', (e) => {
@@ -675,9 +569,16 @@ export class App {
       if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? store.redo() : store.undo(); return; }
       if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); store.redo(); return; }
       if (typing || mod || document.querySelector('dialog[open]')) return;
-      if ((FEATURES.includes(this.tab) || this._dockActive) && !e.target.closest?.('.tabs')) {
-        const map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', '+': 'bigger', '=': 'bigger', '-': 'smaller', '[': 'ccw', ']': 'cw' };
-        if (map[e.key]) { e.preventDefault(); this.adjust(this.target, map[e.key]); }
+      // sliders and buttons keep their own keys (a focused slider uses the arrows itself)
+      if (e.target.matches?.('input[type="range"]')) return;
+      const kind = catOf(this.tab)?.kind;
+      const arrows = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+      if (arrows[e.key] && kind !== 'name') { e.preventDefault(); this.control(arrows[e.key], 0); return; }
+      const k = e.key.toLowerCase();
+      if ((k === 'a' || k === 'b') && kind !== 'name') { e.preventDefault(); this.step(k === 'a' ? 1 : -1); pressFlash(this.el.dock.querySelector(`.ab-${k}`)); return; }
+      if (kind === 'feature') {
+        const map = { '+': 'bigger', '=': 'bigger', '-': 'smaller', '[': 'ccw', ']': 'cw' };
+        if (map[e.key]) { e.preventDefault(); this.adjust(this.tab, map[e.key]); }
       }
     });
   }
@@ -716,7 +617,7 @@ export class App {
   async openExport() {
     if (this._exporting) return;
     this._exporting = true;
-    const triggers = [this.el.exportBtn, ...this.el.panel.querySelectorAll('[data-action="export"]')];
+    const triggers = [this.el.exportBtn];
     const setBusy = (busy) => triggers.forEach(b => {
       b.disabled = busy;
       b.classList.toggle('is-busy', busy);
@@ -815,6 +716,8 @@ export class App {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const round1 = v => Math.round(v * 10) / 10;
 const wrapDeg = d => ((d + 540) % 360) - 180;
+const pressFlash = (b) => { if (!b) return; b.classList.add('is-pressed'); setTimeout(() => b.classList.remove('is-pressed'), 120); };
+const isDefaultT = (x) => x.x === 0 && x.y === 0 && x.s === 1 && x.r === 0 && !x.f && !(x.sp || 0);
 const LOG_RANGE = Math.log(FEATURE_LIMITS.maxScale / FEATURE_LIMITS.minScale);
 const scaleToSlider = s => Math.round(Math.log(s / FEATURE_LIMITS.minScale) / LOG_RANGE * 1000);
 const sliderToScale = v => Math.round(FEATURE_LIMITS.minScale * Math.exp(v / 1000 * LOG_RANGE) * 1000) / 1000;

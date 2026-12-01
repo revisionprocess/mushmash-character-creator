@@ -11,7 +11,7 @@
  *     every combination) and centred inside layout.character.box.
  *
  * Layer order (back → front):
- *   canvas colour (optional) · body · head · eyes · mouth · magic number · zodiac · name
+ *   canvas colour (optional) · body · head · eyes · mouth · identity row (divider, name, number, suit, zodiac)
  */
 
 import { FEATURES, FEATURE_LIMITS } from './state.js';
@@ -167,77 +167,64 @@ export function renderScene(lib, state) {
     g.appendChild(placeNative(art, lib.template(asset.file).viewBox));
   }
 
-  // 7. Magic number
-  const nl = L.magicNumber;
-  const numLayer = layer('number');
-  const numBadge = el('g', { class: 'mm-badge' }, numLayer);
-  el('circle', { cx: nl.x, cy: nl.y, r: nl.r, fill: roles.primary, stroke: outline, 'stroke-width': 8 }, numBadge);
-  el('circle', { cx: nl.x, cy: nl.y, r: nl.r - 13, fill: 'none', stroke: cream, 'stroke-width': 4, opacity: 0.55 }, numBadge);
-  const numText = el('text', {
-    x: nl.x, y: nl.y, dy: '0.36em', 'text-anchor': 'middle', 'font-size': r2(nl.r * 1.2), 'font-weight': 700,
-    fill: '#ffffff', stroke: outline, 'stroke-width': 9, 'stroke-linejoin': 'round', 'paint-order': 'stroke'
-  }, numBadge);
+  // 7. Identity row (part of the artwork): divider · name (left) · number · suit · zodiac (right).
+  //    The three circles are strictly black on white, whatever the character's colour.
+  const I = L.identity;
+  const INK = '#111111', PAPER = '#ffffff';
+  const idLayer = layer('identity');
+  el('line', { class: 'mm-divider', x1: I.margin, x2: size - I.margin, y1: I.dividerY, y2: I.dividerY, stroke: INK, 'stroke-width': 5, 'stroke-linecap': 'round' }, idLayer);
+  const R = I.circleR, step = R * 2 + I.circleGap;
+  const cx = (i) => size - I.margin - R - (2 - i) * step; // i = 0 number, 1 suit, 2 zodiac
+  const badge = (i, kind) => {
+    const g = el('g', { class: 'mm-badge', 'data-badge': kind }, idLayer);
+    el('circle', { cx: cx(i), cy: I.rowY, r: R, fill: PAPER, stroke: INK, 'stroke-width': 5 }, g);
+    return g;
+  };
+  const symbol = (g, i, file, k) => {
+    const art = file && lib.instantiate(file, null);
+    if (!art) return;
+    const sz = R * k;
+    art.setAttribute('x', r2(cx(i) - sz / 2)); art.setAttribute('y', r2(I.rowY - sz / 2));
+    art.setAttribute('width', r2(sz)); art.setAttribute('height', r2(sz));
+    art.setAttribute('color', INK); art.setAttribute('style', `color:${INK}`);
+    g.appendChild(art);
+  };
+  const numG = badge(0, 'number');
+  const numText = el('text', { x: cx(0), y: I.rowY, dy: '0.35em', 'text-anchor': 'middle', 'font-size': r2(R * 1.25), 'font-weight': 700, fill: INK }, numG);
   numText.textContent = String(state.number);
+  const suit = lib.suitFor(state.color);
+  symbol(badge(1, 'suit'), 1, suit?.file, 1.15);
+  symbol(badge(2, 'zodiac'), 2, lib.get('zodiac', state.zodiac)?.file, 1.15);
 
-  // 8. Zodiac symbol
-  const zl = L.zodiac;
-  const zLayer = layer('zodiac');
-  const zBadge = el('g', { class: 'mm-badge' }, zLayer);
-  el('circle', { cx: zl.x, cy: zl.y, r: zl.r, fill: cream, stroke: outline, 'stroke-width': 8 }, zBadge);
-  const sign = lib.get('zodiac', state.zodiac);
-  const signArt = sign && lib.instantiate(sign.file, roles);
-  if (signArt) {
-    const sz = zl.r * 1.2;
-    signArt.setAttribute('x', r2(zl.x - sz / 2)); signArt.setAttribute('y', r2(zl.y - sz / 2));
-    signArt.setAttribute('width', r2(sz)); signArt.setAttribute('height', r2(sz));
-    signArt.setAttribute('color', outline);
-    signArt.setAttribute('style', `color:${outline}`);
-    zBadge.appendChild(signArt);
-  }
-
-  // 9. Name banner (sized later by fitName, once the text can be measured)
+  // 8. Name (left-aligned; shrunk by fitName so it never reaches the circles)
   if (state.showName && state.name.trim()) {
-    const nm = L.name;
-    const nameLayer = layer('name');
-    const g = el('g', { class: 'mm-name' }, nameLayer);
-    el('rect', { class: 'mm-name-pill', x: size / 2 - 150, y: nm.y - nm.fontSize * 0.78, width: 300, height: r2(nm.fontSize * 1.56), rx: r2(nm.fontSize * 0.78), fill: cream, stroke: outline, 'stroke-width': 8 }, g);
-    const t = el('text', { x: size / 2, y: nm.y, dy: '0.35em', 'text-anchor': 'middle', 'font-size': nm.fontSize, 'font-weight': 600, fill: outline }, g);
+    const t = el('text', {
+      class: 'mm-name', x: I.margin, y: I.rowY, dy: '0.35em', 'text-anchor': 'start', 'font-size': I.fontSize, 'font-weight': 700,
+      fill: INK, stroke: PAPER, 'stroke-width': 10, 'stroke-linejoin': 'round', 'paint-order': 'stroke' // white halo: readable on any background
+    }, idLayer);
     t.textContent = state.name.trim();
   }
 
   return root;
 }
 
-/** Shrink long names to fit and size the banner. Requires the svg to be in the DOM. */
+/** Shrink long names so they end before the number circle. Requires the svg to be in the DOM. */
 export function fitName(svg, lib) {
-  const g = svg.querySelector('.mm-name');
-  if (!g) return;
-  const nm = lib.manifest.layout.name;
-  const size = lib.manifest.canvas.size;
-  const text = g.querySelector('text');
-  const pill = g.querySelector('rect');
-  let fs = nm.fontSize;
+  const text = svg.querySelector('.mm-name');
+  if (!text) return;
+  const I = lib.manifest.layout.identity, size = lib.manifest.canvas.size;
+  const R = I.circleR, step = R * 2 + I.circleGap;
+  const maxW = (size - I.margin - R - 2 * step - R) - I.margin - 28; // up to the first circle, with a gap
+  let fs = I.fontSize;
   text.setAttribute('font-size', fs);
   let w = text.getComputedTextLength();
-  if (!w) return; // not rendered yet (hidden) — keep defaults
-  const maxText = nm.maxWidth - fs; // leave room for pill padding
-  if (w > maxText) {
-    fs = Math.max(nm.minFontSize, fs * (maxText / w));
-    text.setAttribute('font-size', r2(fs));
-    w = text.getComputedTextLength();
-    if (w > maxText) { // still too long at min size: squeeze horizontally
-      text.setAttribute('textLength', r2(maxText));
-      text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
-      w = maxText;
-    }
+  if (!w || w <= maxW) return;
+  fs = Math.max(I.minFontSize, fs * (maxW / w));
+  text.setAttribute('font-size', r2(fs));
+  if (text.getComputedTextLength() > maxW) { // still too long at the minimum size: squeeze
+    text.setAttribute('textLength', r2(maxW));
+    text.setAttribute('lengthAdjust', 'spacingAndGlyphs');
   }
-  const padX = Math.max(34, nm.fontSize * 0.6);
-  const h = nm.fontSize * 1.56;
-  pill.setAttribute('width', r2(w + padX * 2));
-  pill.setAttribute('x', r2(size / 2 - (w + padX * 2) / 2));
-  pill.setAttribute('height', r2(h));
-  pill.setAttribute('y', r2(nm.y - h / 2));
-  pill.setAttribute('rx', r2(h / 2));
 }
 
 /** Interface-only overlays: generous touch targets on features + selection ring. */

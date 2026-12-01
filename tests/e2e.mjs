@@ -54,6 +54,7 @@ async function openPage(contextOpts = {}, { fresh = true } = {}) {
 }
 const S = (page) => page.evaluate(() => window.MushMash.store.state);
 const settle = (page) => page.evaluate(() => window.MushMash.app.idle);
+const readout = (page) => page.evaluate(() => ({ label: document.querySelector('#dock .ro-label').textContent, count: document.querySelector('#dock .ro-count').textContent }));
 const commit = (page, patch) => page.evaluate(async p => { window.MushMash.store.commit(d => Object.assign(d, p)); await window.MushMash.app.idle; }, patch);
 
 try {
@@ -77,7 +78,8 @@ try {
     assert(await page.locator('#tab-nose, #tab-background').count() === 0, 'nose/background tab still present');
     for (const [tab, count] of [['eyes', 64], ['mouth', 41], ['head', 5], ['body', 5], ['color', 4]]) {
       await page.click(`#tab-${tab}`);
-      assert(await page.locator('#panel .tile').count() === count, `${tab} tiles`);
+      assert((await readout(page)).count.endsWith(`/ ${count}`), `${tab}: counter ${(await readout(page)).count}`);
+      assert(await page.locator('#panel, .tile, .grid').count() === 0, 'thumbnail libraries are still on the page');
     }
   });
 
@@ -87,10 +89,12 @@ try {
     assert(order.join() === 'color,head,body,eyes,mouth,number,zodiac,name', order.join());
     assert(await p2.getAttribute('#tab-color', 'aria-selected') === 'true', 'should open on Color');
     // keyboard navigation follows the new order
+    // arrows browse the active category's options (they no longer jump between categories)
+    const c0 = (await S(p2)).color;
     await p2.focus('#tab-color'); await p2.keyboard.press('ArrowRight');
-    assert(await p2.evaluate(() => window.MushMash.app.tab) === 'head', 'ArrowRight from Color should go to Head');
-    await p2.keyboard.press('End');
-    assert(await p2.evaluate(() => window.MushMash.app.tab) === 'name', 'End should go to Name');
+    assert(await p2.evaluate(() => window.MushMash.app.tab) === 'color' && (await S(p2)).color !== c0, 'ArrowRight should step the colour');
+    await p2.keyboard.press('ArrowUp');
+    assert((await S(p2)).color === c0, 'ArrowUp should step back');
     await c2.close();
   });
 
@@ -125,7 +129,8 @@ try {
         const ch = scene.querySelector('[data-character]').getBBox();
         const ct = scene.querySelector('[data-character]').transform.baseVal.consolidate().matrix;
         const x0 = ct.a * ch.x + ct.e, y0 = ct.d * ch.y + ct.f, x1 = x0 + ct.a * ch.width, y1 = y0 + ct.d * ch.height;
-        const inside = x0 >= 60 && y0 >= 60 && x1 <= 940 && y1 <= 875; // clear of the name banner
+        const div = lib.manifest.layout.identity.dividerY;
+        const inside = x0 >= 40 && y0 >= 20 && x1 <= 960 && y1 <= div - 15; // character stays above the identity divider
         // layering: body behind head for every combination; features always on top
         const layers = [...scene.querySelectorAll('[data-character] > [data-layer], [data-character] > [data-features]')].map(n => n.dataset.layer || 'features');
         const orderOK = layers.join() === 'body,head,features';
@@ -181,7 +186,7 @@ try {
     await commit(page, { head: 'head-05', body: 'body-01', eyes: 'eyes-07', mouth: 'mouth-04' });
     for (const f of ['eyes', 'mouth']) assert(await page.locator(`#preview [data-feature="${f}"] > svg`).count() === 1, `${f} missing`);
     await page.click('#tab-eyes');
-    assert(await page.getAttribute('#dock .seg-btn[data-target="eyes"]', 'aria-checked') === 'true', 'command box should be editing the eyes');
+    assert(await page.getAttribute('#dock', 'data-mode') === 'feature', 'controller should be in feature mode for the eyes');
     const t0 = await page.getAttribute('#preview [data-feature="eyes"]', 'transform');
     for (const a of ['right', 'right', 'down', 'cw', 'flip']) await page.click(`#dock [data-adjust="${a}"]`);
     await page.locator('#dock .dock-scale input').fill('620'); await settle(page);
@@ -194,7 +199,7 @@ try {
     for (const a of ['left', 'up', 'ccw']) await page.click(`#dock [data-adjust="${a}"]`);
     const s = await S(page);
     assert(s.transforms.mouth.x === 0 && s.transforms.mouth.s === 1, 'other features were affected');
-    await page.click('#dock [data-adjust="reset"]');
+    await page.click('#dock [data-action="cat-reset"]');
     t = (await S(page)).transforms.eyes;
     assert(t.x === 0 && t.y === 0 && t.s === 1 && t.r === 0 && !t.f, 'reset failed');
     await shot(page, 'desktop-adjust');
@@ -211,7 +216,7 @@ try {
     const s = await S(page);
     assert(s.transforms.mouth.x > 8 && s.transforms.mouth.y > 4, `drag not applied: ${JSON.stringify(s.transforms.mouth)}`);
     assert(await page.evaluate(() => window.MushMash.app.target) === 'mouth', 'dragging should point the command box at the mouth');
-    assert(await page.getAttribute('#dock .seg-btn[data-target="mouth"]', 'aria-checked') === 'true', 'command box does not show Mouth');
+    assert(await page.getAttribute('#tab-mouth', 'aria-selected') === 'true', 'grabbing the mouth should select the Mouth category');
     assert(await page.evaluate(() => window.MushMash.store.past.length) === undoDepth + 1, 'drag should be exactly one undo step');
   });
 
@@ -246,11 +251,13 @@ try {
   await test('magic numbers 1–6 display', async () => {
     for (let n = 1; n <= 6; n++) {
       await commit(page, { number: n });
-      assert((await page.textContent('#preview [data-layer="number"] text')).trim() === String(n), `number ${n}`);
+      assert((await page.textContent('#preview [data-badge="number"] text')).trim() === String(n), `number ${n}`);
     }
     await page.click('#tab-number');
-    await page.click('.tile[data-id="5"]');
-    assert((await S(page)).number === 5, 'number tile click');
+    await page.click('#dock .ab-a'); // 6 → wraps to 1
+    assert((await S(page)).number === 1, 'A should wrap 6 → 1');
+    await page.click('#dock .ab-b'); assert((await S(page)).number === 6, 'B should wrap 1 → 6');
+    assert((await readout(page)).label === 'Number 6', 'number readout');
   });
 
   await test('all twelve zodiac symbols display', async () => {
@@ -259,7 +266,7 @@ try {
     for (const id of ids) {
       await commit(page, { zodiac: id });
       const ok = await page.evaluate(() => {
-        const s = document.querySelector('#preview [data-layer="zodiac"] svg');
+        const s = document.querySelector('#preview [data-badge="zodiac"] svg');
         if (!s) return false;
         const b = s.getBBox();
         return s.querySelectorAll('path,circle').length > 0 && b.width > 20 && b.height > 20;
@@ -267,7 +274,7 @@ try {
       assert(ok, `zodiac ${id} not visible`);
     }
     await page.click('#tab-zodiac');
-    assert(await page.locator('.grid-zodiac .tile').count() === 12, 'zodiac tiles');
+    assert((await readout(page)).count.endsWith('/ 12'), 'zodiac counter');
   });
 
   await test('eyes and mouths move freely (off the head, over cap/body), scale 0.1×–8×, and never get lost', async () => {
@@ -295,7 +302,7 @@ try {
     assert(cx <= pv.x + pv.width && cy <= pv.y + pv.height && cx > pv.x + pv.width * 0.9, `eyes escaped the square: centre ${cx},${cy}`);
     // reset brings it home
     await page.click('#tab-eyes');
-    await page.click('#dock [data-adjust="reset"]'); await settle(page);
+    await page.click('#dock [data-action="cat-reset"]'); await settle(page);
     const t0 = (await S(page)).transforms.eyes;
     assert(t0.x === 0 && t0.y === 0 && t0.s === 1, 'reset did not restore the eyes');
 
@@ -404,31 +411,35 @@ try {
     assert(await page.locator('.tab.is-locked').count() === 0, 'unlock failed');
   });
 
-  await test('naming: shows in artwork, long names fit, can be hidden', async () => {
+  await test('naming: Name mode field updates the artwork live; long names stop before the circles; can be hidden', async () => {
     await page.click('#tab-name');
+    assert(await page.isVisible('#nameInput') && !(await page.isVisible('#dock .ab-a')), 'Name mode should show the name field instead of the controller');
     await page.fill('#nameInput', 'Sir Puffkins');
-    assert((await page.textContent('#preview .mm-name text')) === 'Sir Puffkins', 'name not rendered');
+    assert((await page.textContent('#preview .mm-name')) === 'Sir Puffkins', 'name not rendered');
     await page.fill('#nameInput', 'Professor Wobblebottom the Magnificent');
     const fit = await page.evaluate(() => {
-      const pill = document.querySelector('#preview .mm-name rect').getBBox();
-      const t = document.querySelector('#preview .mm-name text').getBBox();
-      return { pill: pill.x >= 0 && pill.x + pill.width <= 1000, text: t.x >= pill.x && t.x + t.width <= pill.x + pill.width + 1 };
+      const t = document.querySelector('#preview .mm-name').getBBox();
+      const c = document.querySelector('#preview [data-badge="number"] circle').getBBox();
+      return { left: t.x >= 40, clear: t.x + t.width <= c.x - 10 };
     });
-    assert(fit.pill && fit.text, `long name overflows: ${JSON.stringify(fit)}`);
-    assert((await page.textContent('.filename')) === 'professor-wobblebottom-the-magnificent.png', 'filename');
-    await page.click('.switch-row');
+    assert(fit.left && fit.clear, `long name overlaps the circles: ${JSON.stringify(fit)}`);
+    assert((await page.textContent('#dock .filename')) === 'professor-wobblebottom-the-magnificent.png', 'filename');
+    await page.click('#dock .switch-row');
     assert(await page.locator('#preview .mm-name').count() === 0, 'hide name failed');
-    await page.click('.switch-row');
+    await page.click('#dock .switch-row');
     assert(await page.locator('#preview .mm-name').count() === 1, 'show name failed');
+    // the name survives switching categories; Random never renames
+    await page.click('#tab-color'); await page.click('#dock [data-action="cat-random"]');
+    assert((await S(page)).name === 'Professor Wobblebottom the Magnificent', 'name changed');
     await shot(page, 'desktop-name');
   });
 
   await test('undo / redo cover assets, colour, transforms and name', async () => {
     await commit(page, { name: 'A', color: 'red', eyes: 'eyes-01' });
     await page.click('#tab-eyes');
-    await page.click('.tile[data-id="eyes-30"]');
+    await page.evaluate(() => window.MushMash.app.choose('eyes', 'eyes-30'));
     await page.click('#tab-color');
-    await page.click('.tile[data-id="green"]');
+    await page.click('#dock .ab-b'); // red → green (wraps backwards)
     await page.click('#tab-eyes');
     await page.click('#dock [data-adjust="flip"]');
     let s = await S(page);
@@ -547,146 +558,133 @@ try {
     await page.click('#exportDialog .dialog-close');
   });
 
-  await test('V4 panel: four rows as sketched — Eyes|Mouth · Reset · Random / D-pad cross · ↺ ↻ Flip / Scale / Spacing', async () => {
+  await test('V6 controller: Reset · Random / D-pad cross · A·B diagonal · ↺ ↻ Flip / Scale / Spacing', async () => {
+    await page.click('#tab-eyes');
     const r = await page.evaluate(() => {
-      const q = s => document.querySelector(s), b = s => q(s).getBoundingClientRect();
-      const rows = [...q('#dock').children].map(n => n.className);
-      const order = ['.seg-btn[data-target="eyes"]', '.seg-btn[data-target="mouth"]', '[data-adjust="reset"]', '[data-action="feature-random"]'].map(s => b('#dock ' + s));
+      const b = s => document.querySelector(s).getBoundingClientRect();
+      const dock = b('#dock'), pv = b('.preview-card');
       const u = b('#dock .d-up'), d = b('#dock .d-down'), l = b('#dock .d-left'), g = b('#dock .d-right'), c = b('#dock .d-center');
+      const A = b('#dock .ab-a'), B = b('#dock .ab-b');
       const turn = ['ccw', 'cw', 'flip'].map(a => b(`#dock .turn [data-adjust="${a}"]`));
-      const pad = b('#dock .dpad'), dock = b('#dock'), pv = b('.preview-card');
       return {
-        rows,
-        topOrder: order.every((r, i) => !i || r.left >= order[i - 1].right - 1) && order[2].left > (dock.left + dock.right) / 2,
-        cross: u.bottom <= c.top + 1 && d.top >= c.bottom - 1 && l.right <= c.left + 1 && g.left >= c.right - 1 && Math.abs((u.left + u.right) / 2 - (c.left + c.right) / 2) < 1 && Math.abs((l.top + l.bottom) / 2 - (c.top + c.bottom) / 2) < 1,
-        padLeft: pad.left - dock.left < 20, turnRight: dock.right - turn[2].right < 20,
-        turnOrder: turn[0].right <= turn[1].left && turn[1].right <= turn[2].left && Math.abs(turn[0].top - turn[1].top) < 1,
-        bigTargets: turn.every(t => t.height >= 44),
-        sliderLabels: [...document.querySelectorAll('#dock .dock-slider .dock-label')].map(e => e.textContent).join(','),
-        slidersAligned: Math.abs(b('#dock .dock-scale input').left - b('#dock .dock-spacing input').left) < 1 && Math.abs(b('#dock .dock-scale input').width - b('#dock .dock-spacing input').width) < 1,
-        noSizeButtons: !q('#dock [data-adjust="bigger"], #dock [data-adjust="smaller"]'),
-        under: dock.top >= pv.bottom && Math.abs(dock.width - pv.width) < 1
+        topLeft: b('#dock [data-action="cat-reset"]').right <= b('#dock [data-action="cat-random"]').left && b('#dock [data-action="cat-random"]').right < (dock.left + dock.right) / 2,
+        cross: u.bottom <= c.top + 1 && d.top >= c.bottom - 1 && l.right <= c.left + 1 && g.left >= c.right - 1,
+        padLeft: b('#dock .dpad').left - dock.left < 24,
+        abDiagonal: A.right <= B.right && A.left < B.left && A.top < B.top && B.bottom > A.bottom && A.left > c.right,
+        abText: [...document.querySelectorAll('#dock .ab-btn')].map(x => x.textContent.trim()).join(''),
+        abLabels: [...document.querySelectorAll('#dock .ab-btn')].map(x => x.getAttribute('aria-label')).join('|'),
+        turnBelow: turn.every(t => t.top >= Math.min(A.bottom, B.bottom) - 30) && turn[0].right <= turn[1].left && turn[1].right <= turn[2].left,
+        round: getComputedStyle(document.querySelector('#dock .ab-a')).borderRadius === '50%',
+        sliders: [...document.querySelectorAll('#dock .dock-slider .dock-label')].map(e => e.textContent).join(','),
+        under: dock.top >= pv.bottom && Math.abs(dock.width - pv.width) < 1,
+        noFeatureSwitch: !document.querySelector('#dock .seg-btn')
       };
     });
-    assert(r.rows.length === 4 && /dock-top/.test(r.rows[0]) && /dock-mid/.test(r.rows[1]) && /dock-scale/.test(r.rows[2]) && /dock-spacing/.test(r.rows[3]), 'rows: ' + r.rows.join(' | '));
-    assert(r.topOrder, 'top row should be Eyes, Mouth … Reset, Random (right side)');
-    assert(r.cross && r.padLeft, 'D-pad is not a cross on the left');
-    assert(r.turnOrder && r.turnRight && r.bigTargets, 'rotate left, rotate right, flip should sit in a row on the right, large');
-    assert(r.sliderLabels === 'Scale,Spacing' && r.slidersAligned && r.noSizeButtons, 'sliders: ' + JSON.stringify(r));
-    assert(r.under, 'panel not under the artboard at its width');
+    assert(r.topLeft, 'Reset and Random should sit top-left');
+    assert(r.cross && r.padLeft, 'D-pad should be a cross on the left');
+    assert(r.abDiagonal && r.round && r.abText === 'AB' && r.abLabels === 'Next option|Previous option', 'A/B: ' + JSON.stringify(r));
+    assert(r.turnBelow, 'rotate/flip should sit below A/B');
+    assert(r.sliders === 'Scale,Spacing' && r.under && r.noFeatureSwitch, JSON.stringify(r));
   });
 
-  await test('V4 panel: switching Eyes/Mouth keeps each feature’s values; library picks switch the mode', async () => {
-    await commit(page, { eyes: 'eyes-41', mouth: 'mouth-17', head: 'head-05', body: 'body-01' });
-    await page.evaluate(() => window.MushMash.store.commit(d => {
-      d.transforms.eyes = { x: 9, y: -6, s: 1.5, r: 10, f: true, sp: 0.4 };
-      d.transforms.mouth = { x: -3, y: 12, s: 0.7, r: -15, f: false, sp: 0 };
-    }));
+  await test('V6 A/B: every category steps forward/back with wrap-around; counter and readout follow', async () => {
+    const counts = { color: 4, head: 5, body: 5, eyes: 64, mouth: 41, number: 6, zodiac: 12 };
+    for (const [key, n] of Object.entries(counts)) {
+      await page.click(`#tab-${key}`);
+      const start = await page.evaluate(k => String(window.MushMash.store.state[k]), key);
+      const ids = [];
+      for (let i = 0; i < n; i++) { await page.click('#dock .ab-a'); ids.push(await page.evaluate(k => String(window.MushMash.store.state[k]), key)); }
+      assert(ids[n - 1] === start && new Set(ids).size === n, `${key}: A did not visit all ${n} options and wrap (got ${new Set(ids).size})`);
+      await page.click('#dock .ab-b');
+      const back = await page.evaluate(k => String(window.MushMash.store.state[k]), key);
+      assert(back === ids[n - 2], `${key}: B did not step back`);
+      await page.click('#dock .ab-a');
+      const ro = await readout(page);
+      assert(ro.count.endsWith(`/ ${n}`), `${key} counter ${ro.count}`);
+    }
     await settle(page);
-    const read = () => page.evaluate(() => ({ scale: document.querySelector('#dock .dock-scale input').value, sp: document.querySelector('#dock .dock-spacing input').value, spOff: document.querySelector('#dock .dock-spacing input').disabled, flip: document.querySelector('#dock [data-adjust="flip"]').getAttribute('aria-pressed') }));
-    await page.click('#dock .seg-btn[data-target="eyes"]');
-    const e = await read();
-    await page.click('#dock .seg-btn[data-target="mouth"]');
-    const m = await read();
-    assert(await page.getAttribute('#dock .seg-btn[data-target="mouth"]', 'aria-checked') === 'true' && await page.getAttribute('#dock .seg-btn[data-target="eyes"]', 'aria-checked') === 'false', 'only one mode active');
-    assert(e.scale !== m.scale && e.flip === 'true' && m.flip === 'false', 'controls do not reflect each feature: ' + JSON.stringify({ e, m }));
-    assert(!e.spOff && m.spOff, 'spacing should be enabled for (splittable) eyes and disabled for the mouth');
-    await page.click('#dock .seg-btn[data-target="eyes"]');
-    const st = await S(page);
-    assert(st.transforms.eyes.x === 9 && st.transforms.eyes.sp === 0.4 && st.transforms.mouth.y === 12 && st.transforms.mouth.s === 0.7, 'switching modes changed values');
-    // picking a mouth in the library points the panel at the mouth
-    await page.click('#tab-mouth'); await page.click('#dock .seg-btn[data-target="eyes"]');
-    await page.click('#panel .tile[data-id="mouth-30"]'); await settle(page);
-    assert(await page.evaluate(() => window.MushMash.app.target) === 'mouth', 'picking a mouth should activate Mouth mode');
-    await page.click('#tab-eyes'); await page.click('#dock .seg-btn[data-target="mouth"]');
-    await page.click('#panel .tile[data-id="eyes-12"]'); await settle(page);
-    assert(await page.evaluate(() => window.MushMash.app.target) === 'eyes', 'picking eyes should activate Eyes mode');
+    assert(page.errors.length === 0, page.errors.join(' | '));
   });
 
-  await test('V4 panel: Reset only the active feature; Random only swaps the active feature’s design', async () => {
+  await test('V6 colour ↔ suit: red ♦ yellow ♠ blue ♥ green ♣, always black on white', async () => {
+    const want = { red: 'diamond', yellow: 'spade', blue: 'heart', green: 'club' };
+    for (const [c, suit] of Object.entries(want)) {
+      await commit(page, { color: c });
+      const r = await page.evaluate(async () => {
+        const norm = v => { const d = document.createElement('div'); d.style.color = v; document.body.appendChild(d); const x = getComputedStyle(d).color; d.remove(); return x; };
+        const W = norm('#ffffff'), K = norm('#111111');
+        const badges = [...document.querySelectorAll('#preview [data-badge]')];
+        const order = badges.map(b => b.dataset.badge).join(',');
+        const circles = badges.map(b => b.querySelector('circle'));
+        const sizes = new Set(circles.map(c => c.getAttribute('r')));
+        const whiteBlack = circles.every(c => getComputedStyle(c).fill === W && getComputedStyle(c).stroke === K);
+        const ink = badges.flatMap(b => [...b.querySelectorAll('text, :scope > svg path, :scope > svg circle')]).every(e => { const st = getComputedStyle(e); return [st.fill, st.stroke].every(v => v === 'none' || v === K); });
+        const suitTitle = document.querySelector('#preview [data-badge="suit"] svg title')?.textContent;
+        return { order, same: sizes.size === 1, whiteBlack, ink, suitTitle };
+      });
+      assert(r.order === 'number,suit,zodiac', 'circle order ' + r.order);
+      assert(r.same && r.whiteBlack && r.ink, `${c}: circles not uniform black-on-white ${JSON.stringify(r)}`);
+      assert(r.suitTitle?.toLowerCase() === suit, `${c} shows ${r.suitTitle}, expected ${suit}`);
+    }
+    await page.click('#tab-color');
+    assert(/Diamond|Spade|Heart|Club/.test((await readout(page)).count), 'colour readout should name the suit');
+  });
+
+  await test('V6 modes: D-pad browses in option modes, moves faces in face modes; irrelevant controls disabled', async () => {
+    await page.click('#tab-head');
+    const h0 = (await S(page)).head;
+    await page.click('#dock .d-right'); const h1 = (await S(page)).head;
+    await page.click('#dock .d-up'); const h2 = (await S(page)).head;
+    assert(h1 !== h0 && h2 === h0, 'D-pad right/up should step the head forward/back');
+    const off = await page.evaluate(() => ({ turn: [...document.querySelectorAll('#dock .turn button')].every(b => b.disabled), scale: document.querySelector('#dock .dock-scale input').disabled, sp: document.querySelector('#dock .dock-spacing input').disabled }));
+    assert(off.turn && off.scale && off.sp, 'rotate/flip/sliders should be disabled for Head: ' + JSON.stringify(off));
+    const t0 = JSON.stringify((await S(page)).transforms);
+    await page.keyboard.press('ArrowDown'); await page.keyboard.press('a'); await page.keyboard.press('b');
+    assert(JSON.stringify((await S(page)).transforms) === t0, 'browsing must not touch face adjustments');
+    await page.click('#tab-mouth');
+    const m0 = (await S(page)).transforms.mouth;
+    await page.click('#dock .d-right'); await page.click('#dock .d-down');
+    const m1 = (await S(page)).transforms.mouth;
+    assert(m1.x > m0.x && m1.y > m0.y && (await S(page)).mouth === (await S(page)).mouth, 'D-pad should move the mouth');
+    const on = await page.evaluate(() => ({ turn: [...document.querySelectorAll('#dock .turn button')].every(b => !b.disabled), scale: !document.querySelector('#dock .dock-scale input').disabled, sp: document.querySelector('#dock .dock-spacing input').disabled }));
+    assert(on.turn && on.scale && on.sp, 'mouth mode: rotate/flip/scale on, spacing off ' + JSON.stringify(on));
+    await page.keyboard.press('ArrowLeft');
+    assert((await S(page)).transforms.mouth.x < m1.x, 'arrow keys should move the mouth in Mouth mode');
+    // hold-to-move then release stops
+    const box = await page.locator('#dock .d-right').boundingBox();
+    const x0 = (await S(page)).transforms.mouth.x;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(900); await page.mouse.up();
+    const x1 = (await S(page)).transforms.mouth.x; await page.waitForTimeout(400);
+    assert(x1 - x0 > 20 && (await S(page)).transforms.mouth.x === x1, 'hold/release');
+  });
+
+  await test('V6 Reset / Random act on the active category only; face adjustments stay independent', async () => {
     await page.evaluate(() => window.MushMash.store.commit(d => {
       d.transforms.eyes = { x: 9, y: -6, s: 1.5, r: 10, f: true, sp: 0.4 };
       d.transforms.mouth = { x: -3, y: 12, s: 0.7, r: -15, f: false, sp: 0 };
     }));
-    await page.click('#dock .seg-btn[data-target="mouth"]');
+    await page.click('#tab-mouth');
     const before = await S(page);
-    await page.click('#dock [data-adjust="reset"]');
+    await page.click('#dock [data-action="cat-reset"]');
     let s = await S(page);
-    assert(JSON.stringify(s.transforms.mouth) === JSON.stringify({ x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 }), 'mouth not reset');
-    assert(JSON.stringify(s.transforms.eyes) === JSON.stringify(before.transforms.eyes) && s.mouth === before.mouth, 'reset touched the eyes or the mouth design');
-    for (let i = 0; i < 5; i++) {
+    assert(JSON.stringify(s.transforms.mouth) === JSON.stringify({ x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 }) && s.mouth === before.mouth, 'mouth reset');
+    assert(JSON.stringify(s.transforms.eyes) === JSON.stringify(before.transforms.eyes), 'mouth reset touched the eyes');
+    await page.click('#tab-eyes');
+    assert(await page.evaluate(() => document.querySelector('#dock [data-adjust="flip"]').getAttribute('aria-pressed')) === 'true', 'eyes controls should show the eyes’ own values');
+    for (const key of ['color', 'head', 'body', 'eyes', 'mouth', 'number', 'zodiac']) {
+      await page.click(`#tab-${key}`);
       const b = await S(page);
-      await page.click('#dock [data-action="feature-random"]'); await settle(page);
+      await page.click('#dock [data-action="cat-random"]'); await settle(page);
       s = await S(page);
       const changed = Object.keys(s).filter(k => k !== 'transforms' && JSON.stringify(s[k]) !== JSON.stringify(b[k]));
-      assert(changed.join() === 'mouth' && s.mouth !== b.mouth, `Random changed ${changed.join(',') || 'nothing'}`);
-      assert(JSON.stringify(s.transforms) === JSON.stringify(b.transforms), 'Random changed adjustments');
+      assert(changed.join() === key, `Random in ${key} changed: ${changed.join(',') || 'nothing'}`);
     }
-    await page.click('#dock .seg-btn[data-target="eyes"]');
-    const b = await S(page);
-    await page.click('#dock [data-action="feature-random"]'); await settle(page);
-    s = await S(page);
-    assert(s.eyes !== b.eyes && s.mouth === b.mouth && s.head === b.head && s.color === b.color, 'Eyes Random should change only the eyes');
-  });
-
-  await test('V4 panel: D-pad moves all four ways; holding repeats, releasing stops at once', async () => {
-    await page.click('#dock .seg-btn[data-target="mouth"]');
-    await page.evaluate(() => document.querySelector('#dock [data-adjust="reset"]').click()); // no-op when already at defaults (button disabled)
-    const t = async () => (await S(page)).transforms.mouth;
-    for (const [a, k, sign] of [['up', 'y', -1], ['down', 'y', 1], ['left', 'x', -1], ['right', 'x', 1]]) {
-      const b = (await t())[k]; await page.click(`#dock .dpad [data-adjust="${a}"]`); const n = (await t())[k];
-      assert(Math.sign(n - b) === sign, `${a} moved ${k} by ${n - b}`);
-    }
-    // hold "right" for ~1.2 s → many steps; release → no further movement
-    const box = await page.locator('#dock .dpad [data-adjust="right"]').boundingBox();
-    const x0 = (await t()).x;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
-    await page.waitForTimeout(1200);
-    const pressed = await page.evaluate(() => document.querySelector('#dock .dpad [data-adjust="right"]').classList.contains('is-pressed'));
-    await page.mouse.up();
-    const x1 = (await t()).x; await page.waitForTimeout(500); const x2 = (await t()).x;
-    assert(x1 - x0 > 30, `holding did not repeat (moved ${x1 - x0})`);
-    assert(x2 === x1, `kept moving after release (${x2 - x1})`);
-    assert(pressed, 'no pressed-state feedback while holding');
-    // release outside the button also stops it
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down();
-    await page.waitForTimeout(500); await page.mouse.move(box.x + 300, box.y - 200); await page.mouse.up();
-    const y1 = (await t()).x; await page.waitForTimeout(400);
-    assert((await t()).x === y1, 'kept moving after releasing outside the button');
-    // one hold = one undo step
-    const depth = await page.evaluate(() => window.MushMash.store.past.length);
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.down(); await page.waitForTimeout(800); await page.mouse.up();
-    assert(await page.evaluate(() => window.MushMash.store.past.length) === depth + 1, 'a hold should be a single undo step');
-    // no text got selected while holding
-    assert(await page.evaluate(() => String(getSelection())) === '', 'text was selected while holding');
-  });
-
-  await test('V4 panel: rotate left/right around the feature centre; Flip toggles; scales stay independent', async () => {
-    await page.click('#dock .seg-btn[data-target="eyes"]');
-    await page.evaluate(() => document.querySelector('#dock [data-adjust="reset"]').click());
-    const centre = () => page.evaluate(() => { const r = document.querySelector('#preview [data-feature="eyes"] > svg').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
-    const c0 = await centre();
-    await page.click('#dock [data-adjust="cw"]'); await page.click('#dock [data-adjust="cw"]');
-    assert((await S(page)).transforms.eyes.r === 10, 'rotate right');
-    await page.click('#dock [data-adjust="ccw"]');
-    assert((await S(page)).transforms.eyes.r === 5, 'rotate left');
-    const c1 = await centre();
-    assert(Math.hypot(c1[0] - c0[0], c1[1] - c0[1]) < 1.5, 'rotation moved the feature centre');
-    await page.click('#dock [data-adjust="flip"]'); assert((await S(page)).transforms.eyes.f === true, 'flip');
-    await page.click('#dock [data-adjust="flip"]'); assert((await S(page)).transforms.eyes.f === false, 'flip back');
-    assert(await page.evaluate(() => window.MushMash.store.state.transforms.mouth.r) === 0, 'rotation leaked to the mouth');
-    // independent scales + one undo step per slider drag
-    await page.click('#dock .seg-btn[data-target="mouth"]');
-    await page.locator('#dock .dock-scale input').fill('300'); await settle(page);
-    await page.click('#dock .seg-btn[data-target="eyes"]');
-    const depth = await page.evaluate(() => window.MushMash.store.past.length);
-    const slider = await page.locator('#dock .dock-scale input').boundingBox();
-    await page.mouse.move(slider.x + slider.width * 0.55, slider.y + slider.height / 2); await page.mouse.down();
-    for (let i = 1; i <= 10; i++) await page.mouse.move(slider.x + slider.width * (0.55 + i * 0.03), slider.y + slider.height / 2);
-    await page.mouse.up(); await settle(page);
-    const s = await S(page);
-    assert(s.transforms.eyes.s > 1.5 && s.transforms.mouth.s < 0.7, `scales not independent: eyes ${s.transforms.eyes.s}, mouth ${s.transforms.mouth.s}`);
-    assert(await page.evaluate(() => window.MushMash.store.past.length) === depth + 1, 'a slider drag should be one undo step');
+    // Reset in an option mode returns to that category's default
+    await commit(page, { zodiac: 'virgo' === (await page.evaluate(() => window.MushMash.lib.manifest.defaults.zodiac)) ? 'aries' : 'virgo' }); // never already the default (Reset would be disabled)
+    await page.click('#tab-zodiac'); await page.click('#dock [data-action="cat-reset"]');
+    assert((await S(page)).zodiac === await page.evaluate(() => window.MushMash.lib.manifest.defaults.zodiac), 'zodiac reset');
+    await page.click('#tab-name');
+    assert(await page.isDisabled('#dock [data-action="cat-random"]'), 'Random is off in Name mode');
   });
 
   await test('layout: no header branding; artboard top aligns with the panel; command box sits directly under the artboard', async () => {
@@ -697,7 +695,7 @@ try {
         header: !!document.querySelector('header, .topbar, .brand, .wordmark'),
         brandText: /MushMash|Character Creator/.test([...document.querySelectorAll('.app *')].filter(e => e.children.length === 0).map(e => e.textContent).join(' ')),
         topAlign: Math.abs(pc.top - ed.top), dockGap: dk.top - pc.bottom, dockW: Math.abs(dk.width - pc.width), dockLeft: Math.abs(dk.left - pc.left),
-        actionsBelow: ac.top >= dk.bottom, inPanel: !!document.querySelector('#panel [data-adjust], #panel .adjust')
+        actionsBelow: ac.left >= dk.right, inPanel: !!document.querySelector('#panel, .tile')
       };
     });
     assert(!r.header && !r.brandText, 'header/branding still present');
@@ -706,7 +704,6 @@ try {
     assert(!r.inPanel, 'an old command box is still inside the customisation panel');
     // the controls stay reachable while browsing a long library
     await page.click('#tab-eyes');
-    await page.evaluate(() => { const p = document.querySelector('#panel'); p.scrollTop = p.scrollHeight; });
     const vis = await page.evaluate(() => { const r = document.querySelector('#dock [data-adjust="up"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
     assert(vis, 'command box scrolled out of view while browsing eyes');
   });
@@ -768,7 +765,7 @@ try {
     assert((await S(page)).transforms.eyes.sp === -1, 'spacing not stored');
     await page.click('#undo'); assert((await S(page)).transforms.eyes.sp === 1, 'undo did not restore previous spacing');
     await page.click('#redo'); assert((await S(page)).transforms.eyes.sp === -1, 'redo failed');
-    await page.click('#dock [data-adjust="reset"]'); assert((await S(page)).transforms.eyes.sp === 0, 'Reset should restore the drawn spacing');
+    await page.click('#dock [data-action="cat-reset"]'); assert((await S(page)).transforms.eyes.sp === 0, 'Reset should restore the drawn spacing');
     // export carries the spacing
     await page.locator('#dock .dock-spacing input').fill('100'); await settle(page);
     const inPng = await page.evaluate(async () => {
@@ -926,8 +923,9 @@ try {
       // the V4 panel is taller, so the artboard is smaller on short screens (≥ 340 px at 1280×720)
       assert(r.preview && r.dock && r.actions && r.tabs && r.editor && r.side && !r.overflow && r.size >= (h <= 720 ? 340 : 400), JSON.stringify(r));
       assert(await p2.evaluate(() => [...document.querySelectorAll('#dock *')].every(e => { const r = e.getBoundingClientRect(), d = document.querySelector('#dock').getBoundingClientRect(); return !r.width || (r.right <= d.right + 0.5 && r.left >= d.left - 0.5); })), 'a panel control spills outside the panel');
-      await p2.click('#tab-mouth'); await p2.click('.tile[data-id="mouth-30"]'); await p2.evaluate(() => window.MushMash.app.idle);
-      assert((await S(p2)).mouth === 'mouth-30', 'picking failed');
+      const m0 = (await S(p2)).mouth;
+      await p2.click('#tab-mouth'); await p2.click('#dock .ab-a'); await p2.evaluate(() => window.MushMash.app.idle);
+      assert((await S(p2)).mouth !== m0, 'A did not change the mouth');
       await shot(p2, `desktop-${w}x${h}`);
       assert(p2.errors.length === 0, p2.errors.join(' | '));
       await c2.close();
@@ -935,10 +933,9 @@ try {
   }
   await ctx.close();
 
-  // ---------------------------------------------------------------- mobile (PAUSED in V2.1)
-  // Desktop browsers are the priority for now. Run with `npm test -- --mobile` to include these.
-  const MOBILE = args.includes('--mobile');
-  if (!MOBILE) results.push('  ⏸ paused: iPhone SE, iPhone 13, Pixel 7, iPad Mini (mobile work paused — run with --mobile)');
+  // ---------------------------------------------------------------- phones & tablets (back in scope from V6)
+  const MOBILE = !args.includes('--no-mobile');
+  if (!MOBILE) results.push('  ⏸ skipped: phone/tablet checks (--no-mobile)');
   for (const name of MOBILE ? ['iPhone SE', 'iPhone 13', 'Pixel 7', 'iPad Mini'] : []) {
     await test(`${name}: layout fits, preview visible, touch editing works`, async () => {
       const { ctx: mctx, page: m } = await openPage({ ...devices[name] });
@@ -946,24 +943,24 @@ try {
       const layout = await m.evaluate((dw) => {
         const p = document.querySelector('.preview-card').getBoundingClientRect();
         const a = document.querySelector('.actions').getBoundingClientRect();
-        const panel = document.querySelector('.panel').getBoundingClientRect();
+        const dock = document.querySelector('#dock').getBoundingClientRect();
         return {
           // compare to the real device width: mobile emulation widens the layout viewport when content overflows
           overflowX: document.documentElement.scrollWidth > dw + 1 || innerWidth > dw + 1,
           previewVisible: p.top >= 0 && p.bottom <= innerHeight && p.width > 150,
           actionsVisible: a.bottom <= innerHeight + 1 && a.top > p.bottom,
-          panelHeight: Math.round(panel.height)
+          dockFits: dock.width <= innerWidth
         };
       }, deviceWidth);
       assert(!layout.overflowX, 'horizontal overflow');
-      // command box sits under the artboard, before the customisation panel
-      assert(await m.evaluate(() => { const d = document.querySelector('#dock').getBoundingClientRect(), p = document.querySelector('.preview-card').getBoundingClientRect(), e = document.querySelector('.editor').getBoundingClientRect(); return d.top >= p.bottom - 1 && d.bottom <= e.top + 1; }), 'command box is not between the artboard and the panel');
+      // phone order: artboard → category row → controller
+      assert(await m.evaluate(() => { const r = s => document.querySelector(s).getBoundingClientRect(); return r('.preview-card').bottom <= r('#tabs').top + 1 && r('#tabs').bottom <= r('#dock').top + 1; }), 'phone order should be artboard, categories, controller');
       assert(layout.previewVisible && layout.actionsVisible, JSON.stringify(layout));
-      assert(layout.panelHeight > 140, `panel too small (${layout.panelHeight}px)`);
-      // tap a tab, tap a tile
+      // tap a category, tap A
+      const m0 = (await S(m)).mouth;
       await m.tap('#tab-mouth');
-      await m.tap('.tile[data-id="mouth-38"]');
-      assert((await S(m)).mouth === 'mouth-38', 'tap select failed');
+      await m.tap('#dock .ab-a');
+      assert((await S(m)).mouth !== m0, 'tapping A did not change the mouth');
       await settle(m);
       // mobile (paused): the page scrolls; come back to the artboard for the drag test
       await m.evaluate(() => window.scrollTo(0, 0)); await m.waitForTimeout(200);
@@ -996,7 +993,7 @@ try {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: c.x, y: c.y }] });
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       assert((await S(m)).transforms.mouth.r === 5, 'tap rotate failed');
-      assert(await m.evaluate(() => [...document.querySelectorAll('#dock .act-btn, #dock .seg-btn')].every(b => b.textContent.trim())), 'a panel button lost its label on this phone');
+      assert(await m.evaluate(() => [...document.querySelectorAll('#dock .act-btn, #dock .ab-btn, .tab')].every(b => b.textContent.trim())), 'a panel button lost its label on this phone');
       // D-pad stays a cross on phones
       assert(await m.evaluate(() => { const r = k => document.querySelector(`#dock .dpad .d-${k}`).getBoundingClientRect(); const u = r('up'), d = r('down'), l = r('left'), g = r('right'); return u.bottom <= l.top + 1 && d.top >= l.bottom - 1 && l.right <= g.left && Math.abs((u.left + u.right) / 2 - (d.left + d.right) / 2) < 1 && u.width >= 36; }), 'D-pad is not a cross on this phone');
       await shot(m, `mobile-${name.replace(/\s/g, '')}-mouth`);

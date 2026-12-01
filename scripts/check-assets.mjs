@@ -14,7 +14,7 @@ let manifest, palette;
 try { manifest = read('manifest.json'); } catch (e) { console.error('✖ manifest.json is not valid JSON:', e.message); process.exit(1); }
 try { palette = read('palette.json'); } catch (e) { console.error('✖ palette.json is not valid JSON:', e.message); process.exit(1); }
 
-const lists = ['heads', 'bodies', 'eyes', 'mouths', 'zodiac'];
+const lists = ['heads', 'bodies', 'eyes', 'mouths', 'zodiac', 'suits'];
 const ROLES = ['primary', 'shade', 'highlight', 'skin'];
 let fileCount = 0;
 
@@ -59,6 +59,7 @@ for (const id of Object.keys(manifest.defaults || {})) {
   if (slot && !manifest[slot]?.some(a => a.id === manifest.defaults[id])) warnings.push(`defaults.${id}: "${manifest.defaults[id]}" not in ${slot} (first item will be used)`);
 }
 if (!Array.isArray(palette.colors) || !palette.colors.length) errors.push('palette.json: "colors" must be a non-empty array');
+for (const c of palette.colors || []) if (!manifest.suits?.some(x => x.id === c.suit)) errors.push(`palette ${c.id}: "suit" must name one of manifest.suits (got ${JSON.stringify(c.suit)})`);
 for (const c of palette.colors || []) for (const r of ROLES) if (!/^#[0-9a-f]{3,8}$/i.test(c.roles?.[r] || '')) warnings.push(`palette ${c.id}: role "${r}" missing or not a hex colour`);
 if (!existsSync(A('fonts/fredoka-latin.woff2'))) errors.push('fonts/fredoka-latin.woff2 missing');
 const cc = manifest.layout?.canvasColor;

@@ -8,25 +8,19 @@
     "canvasColor": null,
     "_canvasColor": "null = transparent PNG export; a hex colour (e.g. \"#ffffff\") fills the square instead.",
     "character": {
-      "scale": 1.57,
-      "box": [100, 75, 800, 795],
-      "_comment": "Every character uses the same scale; the assembled head+body is centred in box [x, y, w, h] and only shrinks if a combination would not fit."
+      "scale": 1.56,
+      "box": [100, 40, 800, 770],
+      "_comment": "Character area = upper part of the square (above the identity divider). Same scale for every combination; centred in box [x, y, w, h]."
     },
-    "magicNumber": {
-      "x": 112,
-      "y": 112,
-      "r": 68
-    },
-    "zodiac": {
-      "x": 888,
-      "y": 112,
-      "r": 68
-    },
-    "name": {
-      "y": 928,
-      "maxWidth": 760,
-      "fontSize": 66,
-      "minFontSize": 30
+    "identity": {
+      "_comment": "Bottom identity row: divider line, name (left), then number \u00b7 suit \u00b7 zodiac in white circles with black symbols (right).",
+      "dividerY": 832,
+      "margin": 60,
+      "rowY": 916,
+      "circleR": 54,
+      "circleGap": 20,
+      "fontSize": 64,
+      "minFontSize": 28
     }
   },
   "featureDefaults": {
@@ -1025,6 +1019,28 @@
       "name": "Pisces",
       "dates": "Feb 19 \u2013 Mar 20",
       "file": "zodiac/pisces.svg"
+    }
+  ],
+  "suits": [
+    {
+      "id": "diamond",
+      "name": "Diamond",
+      "file": "suits/diamond.svg"
+    },
+    {
+      "id": "spade",
+      "name": "Spade",
+      "file": "suits/spade.svg"
+    },
+    {
+      "id": "heart",
+      "name": "Heart",
+      "file": "suits/heart.svg"
+    },
+    {
+      "id": "club",
+      "name": "Club",
+      "file": "suits/club.svg"
     }
   ]
 }
