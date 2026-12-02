@@ -43,7 +43,10 @@ export function headOffset(lib, state) {
   const hn = head?.anchors?.neck || [0, 0];
   // optional per-pair fine-tuning: body.neckOverrides[headId] = [x, y]
   const bn = body?.neckOverrides?.[head?.id] || body?.anchors?.neck || [0, 0];
-  return [bn[0] - hn[0], bn[1] - hn[1]];
+  // optional per-body vertical nudge (art units, positive = head sits lower / overlaps more).
+  // Eyes and mouth ride with the head, so the whole face moves with it.
+  const dy = Number(body?.headOffsetY) || 0;
+  return [bn[0] - hn[0], bn[1] - hn[1] + dy];
 }
 
 /**

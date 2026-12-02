@@ -120,7 +120,7 @@ try {
         const bodyArt = scene.querySelector('[data-layer="body"] > svg');
         const m = headG.transform.baseVal.consolidate().matrix;
         const bn = b.neckOverrides?.[h.id] || b.anchors.neck;
-        const neckOK = Math.abs(h.anchors.neck[0] + m.e - bn[0]) < 0.01 && Math.abs(h.anchors.neck[1] + m.f - bn[1]) < 0.01;
+        const neckOK = Math.abs(h.anchors.neck[0] + m.e - bn[0]) < 0.01 && Math.abs(h.anchors.neck[1] + m.f - bn[1] - (b.headOffsetY || 0)) < 0.01;
         // whole character inside the canvas and clear of the bottom name strip
         const ch = scene.querySelector('[data-character]').getBBox();
         const ct = scene.querySelector('[data-character]').transform.baseVal.consolidate().matrix;
@@ -137,6 +137,30 @@ try {
     assert(report.length === 25, `expected 25 combos, got ${report.length}`);
     assert(!bad.length, 'bad combos: ' + bad.map(b => `${b.combo}${JSON.stringify(b.box)} ${b.layers}`).join(', '));
     assert(new Set(report.map(r => r.scale)).size === 1, 'every combination should use the same scale: ' + [...new Set(report.map(r => r.scale))]);
+  });
+
+  await test('V5 chibi fit: Butterfly/Lotus/Meditator heads sit lower; Prowler/Brawler unchanged; faces move with the head', async () => {
+    const r = await page.evaluate(async () => {
+      const { lib, store, app } = window.MushMash; const out = {};
+      store.commit(d => { d.transforms.eyes = { x: 7, y: -4, s: 1.3, r: 8, f: true, sp: 0.3 }; d.transforms.mouth = { x: -2, y: 5, s: 0.9, r: -6, f: false, sp: 0 }; });
+      for (const b of lib.list('body')) for (const h of lib.list('head')) {
+        store.commit(d => { d.body = b.id; d.head = h.id; }); await app.idle;
+        const head = document.querySelector('#preview [data-head]').transform.baseVal.consolidate().matrix;
+        const feats = document.querySelector('#preview [data-features]').transform.baseVal.consolidate().matrix;
+        const bn = b.neckOverrides?.[h.id] || b.anchors.neck;
+        out[`${b.id}|${h.id}`] = { dy: +(head.f - (bn[1] - h.anchors.neck[1])).toFixed(2), sameGroup: head.e === feats.e && head.f === feats.f };
+      }
+      return { out, t: store.state.transforms, offsets: Object.fromEntries(lib.list('body').map(b => [b.id, b.headOffsetY || 0])) };
+    });
+    assert(r.offsets['body-04'] === 0 && r.offsets['body-05'] === 0, 'Prowler/Brawler must have no offset');
+    for (const id of ['body-01', 'body-02', 'body-03']) assert(r.offsets[id] > 0 && r.offsets[id] <= 40, `${id} offset ${r.offsets[id]} should be a small positive nudge`);
+    for (const [k, v] of Object.entries(r.out)) {
+      const body = k.split('|')[0];
+      assert(v.dy === r.offsets[body], `${k}: head lowered by ${v.dy}, expected ${r.offsets[body]}`);
+      assert(v.sameGroup, `${k}: facial features did not move with the head`);
+    }
+    assert(r.t.eyes.x === 7 && r.t.eyes.sp === 0.3 && r.t.eyes.f === true && r.t.mouth.y === 5, 'switching bodies changed facial adjustments');
+    await page.evaluate(async () => { const { store, app } = window.MushMash; store.commit(d => { d.transforms.eyes = { x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 }; d.transforms.mouth = { x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 }; }); await app.idle; });
   });
 
   await test('no duplicate SVG ids and no leftover CSS classes anywhere in the document', async () => {

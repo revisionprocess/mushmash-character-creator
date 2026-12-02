@@ -1,4 +1,4 @@
-# MushMash Character Creator: V4
+# MushMash Character Creator: V5
 
 Build, name and export your own **Shroomie** with the official MushMash artwork.
 
@@ -81,7 +81,7 @@ assets/          PRODUCTION: optimised SVGs, manifest.json, palette.json
 source-assets/   ORIGINALS from Illustrator (kept separate; not deployed)
 scripts/         import-assets.mjs · check-assets.mjs · build.mjs · serve.mjs
 docs/            ASSET_GUIDE.md (how to prepare/add art) · ASSET_REPORT.md (sizes) · prompts/ (update briefs)
-tests/e2e.mjs    automated QA checklist (40 desktop checks; 4 mobile checks paused, run with --mobile)
+tests/e2e.mjs    automated QA checklist (41 desktop checks; 4 mobile checks paused, run with --mobile)
 ```
 
 ### What you can change without touching code
@@ -91,7 +91,7 @@ tests/e2e.mjs    automated QA checklist (40 desktop checks; 4 mobile checks paus
 | Add or replace artwork | `source-assets/…` then `npm run assets` |
 | Change the official colours | `assets/palette.json` |
 | Change which greys get coloured | `"colors"` on a head/body in `assets/manifest.json` |
-| Tune how a head sits on a body | `anchors.neck` / `neckOverrides` in the manifest |
+| Tune how a head sits on a body | `anchors.neck` / `neckOverrides` / `headOffsetY` (lower the head for more overlap) in the manifest |
 | Move a face on a head | that head's `eyes` / `mouth` anchors |
 | Make all characters bigger or smaller | `layout.character.scale` |
 | Export on a colour instead of transparent | `layout.canvasColor` |
