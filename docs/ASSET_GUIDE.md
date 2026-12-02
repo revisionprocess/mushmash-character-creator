@@ -1,15 +1,15 @@
-# MushMash Asset Guide (V2)
+# MushMash Asset Guide (V2.1)
 
 How the official artwork goes from Illustrator to the Character Creator. You can add, replace and fine-tune artwork without touching the app's code.
 
 ```
 source-assets/        ← your original exports (kept untouched, never deployed)
-   heads/ bodies/ eyes/ mouths/ backgrounds/
+   heads/ bodies/ eyes/ mouths/
         │
         │   npm run assets      (optimise, compress, update the manifest, write the report)
         ▼
 assets/               ← production files the app serves
-   heads/ bodies/ eyes/ mouths/ backgrounds/ (+ noses/ zodiac/ fonts/)
+   heads/ bodies/ eyes/ mouths/ (+ zodiac/ fonts/)
    manifest.json      ← names, attachment points, scales, colour regions
    palette.json       ← the four MushMash colours
 docs/ASSET_REPORT.md  ← sizes, compression and verification results
@@ -31,7 +31,7 @@ To **replace** an asset, overwrite the source file with the same name and run `n
 
 To **remove** an asset, delete the source file and run `npm run assets`. The script tells you which manifest entry disappeared.
 
-Every value you edit by hand in the manifest (names, anchors, `colors`, `featureScale`, `defaultOffset`, `neckOverrides`, background `base`) survives re-running the pipeline.
+Every value you edit by hand in the manifest (names, anchors, `colors`, `featureScale`, `defaultOffset`, `neckOverrides`, `headBehindBody`) survives re-running the pipeline.
 
 ---
 
@@ -67,7 +67,7 @@ Heads and bodies are drawn in **grey `#CBCCCE`** where the MushMash colour goes.
 "colors": { "#cbccce": "primary" }
 ```
 
-- Only shapes whose fill (or stroke) **exactly** matches a listed value are recoloured. Black linework, white, other greys (e.g. the `#D1D3D4` eyelids on eyes 2) and all eyes, mouths, noses, backgrounds, numbers and zodiac symbols are never touched.
+- Only shapes whose fill (or stroke) **exactly** matches a listed value are recoloured. Black linework, white, other greys (e.g. the `#D1D3D4` eyelids on eyes 2) and all eyes, mouths, numbers and zodiac symbols are never touched.
 - Roles map to `assets/palette.json`. Change the official hex values there:
 
 ```json
@@ -85,7 +85,7 @@ All coordinates are in **the file's own Illustrator units**, the X/Y you read in
 
 ```json
 { "id": "head-05", "name": "Fly Agaric",
-  "anchors": { "neck": [178, 265], "eyes": [178, 221], "nose": [178, 237], "mouth": [178, 249] },
+  "anchors": { "neck": [178, 265], "eyes": [178, 221], "mouth": [178, 249] },
   "featureScale": 1 }
 
 { "id": "body-01", "name": "Butterfly", "anchors": { "neck": [157, 84] } }
@@ -95,7 +95,7 @@ All coordinates are in **the file's own Illustrator units**, the X/Y you read in
 |---|---|
 | head `neck` | bottom-centre of the stem, just inside the outline |
 | body `neck` | where that stem bottom should sit. Placing it so the stem (and, for wide sockets, the cap) covers the body's **unoutlined grey socket** gives a seamless join. |
-| head `eyes` / `nose` / `mouth` | centre point for each feature, inside the stem's face zone below the gills. Keep the mouth at least ~20 units above the stem's bottom outline, or thin mouths disappear into it. |
+| head `eyes` / `mouth` | centre point for each feature, inside the stem's face zone below the gills. Keep the mouth at least ~20 units above the stem's bottom outline, or thin mouths disappear into it. |
 | `featureScale` | optional, scales all facial features on that head (the Morel uses 0.85) |
 
 The head is moved so its `neck` lands exactly on the body's `neck`. Nothing is stretched.
@@ -106,6 +106,14 @@ The head is moved so its `neck` lands exactly on the body's `neck`. Nothing is s
 "neckOverrides": { "head-01": [141, 146] }
 ```
 
+**Bodies with an outlined collar:** if a body's neckline is a closed, outlined opening (rather than an unoutlined grey socket), set
+
+```json
+"headBehindBody": true
+```
+
+The body is then drawn over the head, so the collar line wraps around the stem, and the stem sits *inside* the collar. Eyes and mouths always stay on top regardless. The Meditator (`body-03`) uses this.
+
 ### Measuring a body's socket
 The unoutlined grey edge at the top of a body is designed to be hidden by the head. For V2 each body's `neck` was chosen by testing every candidate position against all five heads. The search measured how much of that edge each head covers and how much of the body it hides. The results:
 
@@ -113,7 +121,7 @@ The unoutlined grey edge at the top of a body is designed to be hidden by the he
 |---|---|---|---|
 | body-01 Butterfly | x 124–190, y 72–79 | [157, 84] | 100 / 98 / 100 / 100 / 100 % |
 | body-02 Lotus Guardian | x 121–186, y 14–20 | [153, 30] | 100 % all |
-| body-03 Meditator | fully outlined | [103, 30] | n/a |
+| body-03 Meditator | fully outlined collar, centred x 141 (opening x ≈ 100–183, dip y ≈ 23) | [141, 22] + `headBehindBody` | n/a (stem sits inside the collar) |
 | body-04 Prowler | x 117–279, y 44–112 (long back + arm) | [155, 116], overrides for heads 1 & 4 | 100 / 98 / 99 / ≈90 / 100 % |
 | body-05 Brawler | x 104–210, y 20–29 | [159, 57] | 100 / 97 / 99 / 100 / 100 % |
 
@@ -134,7 +142,7 @@ The unoutlined grey edge at the top of a body is designed to be hidden by the he
 ## 6. Facial features
 
 ```json
-"featureDefaults": { "eyes": { "scale": 0.78 }, "mouth": { "scale": 0.72 }, "nose": { "scale": 0.55 } }
+"featureDefaults": { "eyes": { "scale": 0.78 }, "mouth": { "scale": 0.72 } }
 ```
 
 One scale per category keeps your drawn size differences intact: a tiny "o" mouth stays tiny and big googly eyes stay big. Per-asset extras:
@@ -148,27 +156,27 @@ One scale per category keeps your drawn size differences intact: a tiny "o" mout
 
 Eyes are paired sets, drawn as one file. Users' move/size/rotate/flip edits are stored on top of these defaults. Randomize and Reset return to them.
 
-## 7. Backgrounds
+**Free placement (V2.1):** users can drag eyes and mouths anywhere in the square, across the cap, the body or empty space, and they always draw on top. Size ranges from 0.1× to 8× the default. The only rule is that a feature's centre stays inside the square, so it can't be lost. Both limits live in one place, `FEATURE_LIMITS` in `js/state.js`:
 
-Drop PNG, JPG, WebP or SVG files into `source-assets/backgrounds/` and run `npm run assets`. The pipeline:
-1. Renders each one at its native size, capped at **2048 px** and **never upscaled**.
-2. Tries WebP from quality 95 down and keeps the **lowest quality that stays visually lossless**: alpha-weighted PSNR ≥ 42 dB against the source, which avoids banding, blur and colour shifts. Lossless WebP is used instead if it's smaller. AVIF is measured for the report.
-3. Writes a 160 px thumbnail (unless the image is already thumbnail-sized).
-4. Updates the manifest. Results go to `docs/ASSET_REPORT.md`.
-
-The supplied backgrounds are semi-transparent grey engravings. They are drawn over a paper colour set per background:
-
-```json
-{ "id": "bg-01", "name": "Forest 1", "type": "image", "base": "#fbf7ef", ... }
+```js
+export const FEATURE_LIMITS = { minScale: 0.1, maxScale: 8, edgeMargin: 12 };
 ```
 
-In the app, thumbnails load lazily in the picker. The full image downloads only when selected, is cached, and is embedded in the PNG export. Export waits for it to finish loading.
+## 7. The canvas
 
-**Resolution:** for crisp 2048 × 2048 exports, supply backgrounds at **2048 × 2048** (or at least 1024). The pipeline compresses them to roughly 100–250 KB each, generates thumbnails, and nothing in the app needs to change.
+There is no background picker: the character sits on a **transparent** square, and PNG exports have real transparency. The preview shows a checkerboard behind it (never exported).
+
+To give every export a plain colour instead, set one value in `manifest.json`:
+
+```json
+"layout": { "canvasColor": "#ffffff", ... }
+```
+
+`null` (the default) means transparent.
 
 ## 8. Names
 
-Names default to "Eyes 12", "Forest 3" and so on. Set `"name"` on any manifest entry to rename it. Renames survive re-imports.
+Names default to "Eyes 12", "Mouth 3" and so on. Set `"name"` on any manifest entry to rename it. Renames survive re-imports.
 
 ## 9. Troubleshooting
 
@@ -177,6 +185,6 @@ Names default to "Eyes 12", "Forest 3" and so on. Set `"name"` on any manifest e
 | A part doesn't change colour | Its grey isn't exactly the value in the entry's `"colors"` map. Check the hex in Illustrator, or add the value to the map. |
 | A neutral area changed colour | It uses the mapped grey. Give neutral areas a different grey or white. |
 | Gap or exposed unoutlined edge at the neck | Adjust the body's `neck` (or add a `neckOverrides` entry for that head). |
-| A face looks too low or high | Adjust that head's `eyes`/`nose`/`mouth` anchors. |
+| A face looks too low or high | Adjust that head's `eyes`/`mouth` anchors. |
 | A feature is offset | The art isn't centred on its artboard. Re-fit the artboard, or set `anchor` / `defaultOffset`. |
 | "Asset file(s) failed to load" | Run `npm run check`. A manifest path doesn't match a file. |

@@ -2,19 +2,20 @@
  * Layered SVG renderer.
  *
  * Coordinate systems
- *   Canvas: one square 1000×1000 (manifest.canvas.size) for background, badges and name.
+ *   Canvas: one square 1000×1000 (manifest.canvas.size) for the badges and name.
  *   Art units: heads, bodies and features keep their own Illustrator artboards (viewBox).
  *     All official parts were drawn at one common scale, so they are joined 1:1:
  *     the head is shifted so its `neck` anchor lands on the body's `neck` anchor,
- *     and facial features are centred on the head's eyes/nose/mouth anchors.
+ *     and facial features are centred on the head's eyes/mouth anchors.
  *   The assembled character is then scaled by layout.character.scale (the same for
  *     every combination) and centred inside layout.character.box.
  *
  * Layer order (back → front):
- *   background · body · head · eyes · nose · mouth · magic number · zodiac · name
+ *   canvas colour (optional) · body · head · eyes · mouth · magic number · zodiac · name
+ *   (per body, "headBehindBody" swaps body and head; eyes and mouth always stay on top)
  */
 
-import { FEATURES } from './state.js';
+import { FEATURES, FEATURE_LIMITS } from './state.js';
 
 export const SVG_NS = 'http://www.w3.org/2000/svg';
 export const FONT_STACK = "Fredoka, 'Baloo 2', 'Nunito', ui-rounded, system-ui, sans-serif";
@@ -46,8 +47,11 @@ export function headOffset(lib, state) {
   return [bn[0] - hn[0], bn[1] - hn[1]];
 }
 
-/** Transform that scales the assembled head+body into the canvas, identical scale for every combination. */
-export function characterTransform(lib, state) {
+/**
+ * How the assembled head+body maps into the canvas: canvas = C + s · (art − M).
+ * The same scale for every combination; centred in layout.character.box.
+ */
+export function characterPlacement(lib, state) {
   const L = lib.manifest.layout.character || {};
   const size = lib.manifest.canvas.size;
   const [bx, by, bw, bh] = L.box || [0, 0, size, size];
@@ -57,11 +61,40 @@ export function characterTransform(lib, state) {
   const bt = lib.template(body?.file), ht = lib.template(head?.file);
   if (bt) rects.push(bt.viewBox);
   if (ht) { const [dx, dy] = headOffset(lib, state); const [x, y, w, h] = ht.viewBox; rects.push([x + dx, y + dy, w, h]); }
-  if (!rects.length) return '';
+  if (!rects.length) return null;
   const x0 = Math.min(...rects.map(r => r[0])), y0 = Math.min(...rects.map(r => r[1]));
   const x1 = Math.max(...rects.map(r => r[0] + r[2])), y1 = Math.max(...rects.map(r => r[1] + r[3]));
-  const s = Math.min(L.scale || 1, bw / (x1 - x0), bh / (y1 - y0));
-  return `translate(${r2(bx + bw / 2)} ${r2(by + bh / 2)}) scale(${r2(s * 1000) / 1000}) translate(${r2(-(x0 + x1) / 2)} ${r2(-(y0 + y1) / 2)})`;
+  const s = Math.round(Math.min(L.scale || 1, bw / (x1 - x0), bh / (y1 - y0)) * 1000) / 1000;
+  return { s, C: [bx + bw / 2, by + bh / 2], M: [(x0 + x1) / 2, (y0 + y1) / 2] };
+}
+
+export function characterTransform(lib, state) {
+  const p = characterPlacement(lib, state);
+  return p ? `translate(${r2(p.C[0])} ${r2(p.C[1])}) scale(${p.s}) translate(${r2(-p.M[0])} ${r2(-p.M[1])})` : '';
+}
+
+/**
+ * Free placement with one safety rule: the feature's centre stays inside the square
+ * canvas, so some of it is always visible and it can be grabbed again.
+ * Works in canvas space, so it is independent of head, body and scale.
+ */
+export function clampFeature(lib, state, slot, t) {
+  const p = characterPlacement(lib, state);
+  const asset = lib.get(slot, state[slot]);
+  const head = lib.get('head', state.head);
+  const out = { ...t, s: Math.min(FEATURE_LIMITS.maxScale, Math.max(FEATURE_LIMITS.minScale, t.s)) };
+  if (!p || !asset) return out;
+  const size = lib.manifest.canvas.size, m = FEATURE_LIMITS.edgeMargin;
+  const [hx, hy] = headOffset(lib, state);
+  const [ax, ay] = head?.anchors?.[slot] || [0, 0];
+  const [ox, oy] = asset.defaultOffset || [0, 0];
+  const base = [hx + ax + ox, hy + ay + oy]; // feature centre in art units when t = 0
+  for (const [k, i] of [['x', 0], ['y', 1]]) {
+    const lo = p.M[i] + (m - p.C[i]) / p.s - base[i];
+    const hi = p.M[i] + (size - m - p.C[i]) / p.s - base[i];
+    out[k] = Math.round(Math.min(hi, Math.max(lo, t[k])) * 10) / 10;
+  }
+  return out;
 }
 
 /** SVG transform string for a facial feature (in head coordinates). */
@@ -98,56 +131,42 @@ export function renderScene(lib, state) {
   });
   const layer = (name, parent = root) => el('g', { 'data-layer': name, class: 'mm-layer' }, parent);
 
-  // 1. Background
-  const bgLayer = layer('background');
-  const bg = lib.get('background', state.background);
-  if (bg?.type === 'solid') {
-    el('rect', { width: size, height: size, fill: state.bgColor }, bgLayer);
-  } else if (bg?.type === 'image') {
-    el('rect', { width: size, height: size, fill: bg.base || '#ffffff' }, bgLayer);
-    const href = lib.image(bg.file);
-    if (href) {
-      el('image', { href, x: 0, y: 0, width: size, height: size, preserveAspectRatio: 'xMidYMid slice' }, bgLayer);
-    } else {
-      bgLayer.setAttribute('data-loading', '');
-    }
-  } else if (bg?.type === 'svg') {
-    const art = lib.instantiate(bg.file, roles);
-    if (art) {
-      art.setAttribute('x', 0); art.setAttribute('y', 0);
-      art.setAttribute('width', size); art.setAttribute('height', size);
-      art.setAttribute('preserveAspectRatio', 'xMidYMid slice');
-      art.setAttribute('overflow', 'hidden');
-      bgLayer.appendChild(art);
-    }
-  } // transparent: nothing
+  // 1. Canvas: transparent by default; layout.canvasColor (hex) fills the square instead
+  const canvasLayer = layer('canvas');
+  if (L.canvasColor) el('rect', { width: size, height: size, fill: L.canvasColor }, canvasLayer);
 
   // Character group: art units → canvas, same scale for every combination
   // (outer group = animation target; inner group = placement, so CSS animations never fight the SVG transform)
   const characterWrap = el('g', { 'data-layer': 'character', class: 'mm-layer' }, root);
   const character = el('g', { 'data-character': '', transform: characterTransform(lib, state) }, characterWrap);
-
-  // 2. Body
-  const bodyLayer = layer('body', character);
   const body = lib.get('body', state.body);
-  const bodyArt = body && lib.instantiate(body.file, roles);
-  if (bodyArt) bodyLayer.appendChild(placeNative(bodyArt, lib.template(body.file).viewBox));
-
-  // 3. Head (+ facial features, which ride along with the head)
-  const headWrap = layer('head', character);
-  const [hx, hy] = headOffset(lib, state);
-  const headGroup = el('g', { 'data-head': '', transform: `translate(${r2(hx)} ${r2(hy)})` }, headWrap);
   const head = lib.get('head', state.head);
-  const headArt = head && lib.instantiate(head.file, roles);
-  if (headArt) headGroup.appendChild(placeNative(headArt, lib.template(head.file).viewBox));
+  const [hx, hy] = headOffset(lib, state);
+  const headTransform = `translate(${r2(hx)} ${r2(hy)})`;
 
-  // 4–6. Eyes, nose, mouth
-  for (const slot of ['eyes', 'nose', 'mouth']) {
-    const wrap = layer(slot, headGroup);
+  // 2–3. Body and head. Normally the head is drawn over the body; a body with
+  // "headBehindBody": true (e.g. an outlined collar) draws over the head's stem instead.
+  const drawBody = () => {
+    const bodyLayer = layer('body', character);
+    const bodyArt = body && lib.instantiate(body.file, roles);
+    if (bodyArt) bodyLayer.appendChild(placeNative(bodyArt, lib.template(body.file).viewBox));
+  };
+  const drawHead = () => {
+    const headWrap = layer('head', character);
+    const headGroup = el('g', { 'data-head': '', transform: headTransform }, headWrap);
+    const headArt = head && lib.instantiate(head.file, roles);
+    if (headArt) headGroup.appendChild(placeNative(headArt, lib.template(head.file).viewBox));
+  };
+  if (body?.headBehindBody) { drawHead(); drawBody(); } else { drawBody(); drawHead(); }
+
+  // 4–5. Eyes and mouth: always on top of head and body, positioned in head coordinates
+  const featureGroup = el('g', { 'data-features': '', transform: headTransform }, character);
+  for (const slot of FEATURES) {
+    const wrap = layer(slot, featureGroup);
     const asset = lib.get(slot, state[slot]);
     const art = asset && lib.instantiate(asset.file, roles);
     if (!art) continue;
-    const g = el('g', { 'data-feature': slot, transform: featureTransform(lib, state, slot) }, wrap);
+    const g = el('g', { 'data-feature': slot, transform: featureTransform(lib, state, slot, clampFeature(lib, state, slot, state.transforms[slot])) }, wrap);
     g.appendChild(placeNative(art, lib.template(asset.file).viewBox));
   }
 

@@ -1,7 +1,8 @@
 /**
  * PNG export. The live preview <svg> is cloned, stripped of interface helpers,
  * given an embedded copy of the font, rasterised onto a 2048×2048 canvas and
- * encoded as a lossless PNG. Transparent backgrounds stay transparent.
+ * encoded as a lossless PNG. The canvas is transparent (real alpha) unless
+ * manifest layout.canvasColor sets a fill colour.
  */
 
 const FONT_URL = 'assets/fonts/fredoka-latin.woff2';

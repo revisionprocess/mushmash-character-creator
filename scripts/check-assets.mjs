@@ -14,7 +14,7 @@ let manifest, palette;
 try { manifest = read('manifest.json'); } catch (e) { console.error('✖ manifest.json is not valid JSON:', e.message); process.exit(1); }
 try { palette = read('palette.json'); } catch (e) { console.error('✖ palette.json is not valid JSON:', e.message); process.exit(1); }
 
-const lists = ['heads', 'bodies', 'eyes', 'mouths', 'noses', 'zodiac', 'backgrounds'];
+const lists = ['heads', 'bodies', 'eyes', 'mouths', 'zodiac'];
 const ROLES = ['primary', 'shade', 'highlight', 'skin'];
 let fileCount = 0;
 
@@ -28,13 +28,12 @@ for (const key of lists) {
     if (seen.has(a.id)) errors.push(`${where}: duplicate id`);
     seen.add(a.id);
     if (!a.name) warnings.push(`${where}: missing "name" (shown in the UI)`);
-    if (key === 'backgrounds' && !['image', 'svg', 'solid', 'transparent'].includes(a.type)) errors.push(`${where}: type must be image | svg | solid | transparent`);
-    const needsFile = key !== 'noses' && !(key === 'backgrounds' && !['svg', 'image'].includes(a.type));
+    const needsFile = true;
     if (a.thumbnail && !existsSync(A(a.thumbnail))) errors.push(`${where}: thumbnail not found: assets/${a.thumbnail}`);
     if (!a.file) { if (needsFile) errors.push(`${where}: missing "file"`); continue; }
     if (!existsSync(A(a.file))) { errors.push(`${where}: file not found: assets/${a.file}`); continue; }
     fileCount++;
-    if (!a.file.endsWith('.svg')) {
+    if (!a.file.endsWith('.svg')) { // (raster assets: size sanity check only)
       const kbs = readFileSync(A(a.file)).length / 1024;
       if (kbs > 400) warnings.push(`${where}: ${kbs.toFixed(0)} KB — run \`npm run assets\` to compress it`);
       continue;
@@ -44,12 +43,8 @@ for (const key of lists) {
     if (!vb) warnings.push(`${where}: no viewBox (export with "Responsive" or keep the artboard viewBox)`);
     if (/<script/i.test(svg)) warnings.push(`${where}: contains <script> (it will be stripped)`);
     if (/<image[^>]+href="(?!data:)/i.test(svg)) warnings.push(`${where}: links an external image — embed it or use vectors`);
-    if (key === 'backgrounds' && vb) {
-      const [, , w, h] = vb[1].trim().split(/[\s,]+/).map(Number);
-      if (w !== h) warnings.push(`${where}: background artboard is ${w}×${h}; it will be cropped to a square`);
-    }
     if (/<style|class=/.test(svg)) warnings.push(`${where}: still has CSS classes — run \`npm run assets\` (optimised files use plain attributes)`);
-    if (key === 'heads') for (const k of ['neck', 'eyes', 'nose', 'mouth']) if (!Array.isArray(a.anchors?.[k])) errors.push(`${where}: anchors.${k} must be [x, y]`);
+    if (key === 'heads') for (const k of ['neck', 'eyes', 'mouth']) if (!Array.isArray(a.anchors?.[k])) errors.push(`${where}: anchors.${k} must be [x, y]`);
     if (key === 'bodies' && !Array.isArray(a.anchors?.neck)) errors.push(`${where}: anchors.neck must be [x, y]`);
     if (['heads', 'bodies'].includes(key)) {
       const keys = Object.keys(a.colors || {});
@@ -60,12 +55,14 @@ for (const key of lists) {
   }
 }
 for (const id of Object.keys(manifest.defaults || {})) {
-  const slot = { head: 'heads', body: 'bodies', eyes: 'eyes', mouth: 'mouths', nose: 'noses', zodiac: 'zodiac', background: 'backgrounds' }[id];
+  const slot = { head: 'heads', body: 'bodies', eyes: 'eyes', mouth: 'mouths', zodiac: 'zodiac' }[id];
   if (slot && !manifest[slot]?.some(a => a.id === manifest.defaults[id])) warnings.push(`defaults.${id}: "${manifest.defaults[id]}" not in ${slot} (first item will be used)`);
 }
 if (!Array.isArray(palette.colors) || !palette.colors.length) errors.push('palette.json: "colors" must be a non-empty array');
 for (const c of palette.colors || []) for (const r of ROLES) if (!/^#[0-9a-f]{3,8}$/i.test(c.roles?.[r] || '')) warnings.push(`palette ${c.id}: role "${r}" missing or not a hex colour`);
 if (!existsSync(A('fonts/fredoka-latin.woff2'))) errors.push('fonts/fredoka-latin.woff2 missing');
+const cc = manifest.layout?.canvasColor;
+if (cc != null && !/^#[0-9a-f]{3,8}$/i.test(cc)) errors.push('layout.canvasColor must be null (transparent) or a hex colour');
 
 warnings.forEach(w => console.warn('⚠', w));
 errors.forEach(e => console.error('✖', e));

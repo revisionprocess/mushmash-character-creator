@@ -13,14 +13,11 @@ const pickOther = (items, current) => {
 
 export function randomize(draft, lib, locks) {
   const ids = slot => lib.list(slot).filter(a => a.randomizable !== false).map(a => a.id);
-  for (const slot of ['head', 'body', 'eyes', 'mouth', 'nose', 'zodiac', 'background']) {
+  for (const slot of ['head', 'body', 'eyes', 'mouth', 'zodiac']) {
     if (!locks.has(slot)) draft[slot] = pickOther(ids(slot), draft[slot]);
   }
   if (!locks.has('color')) draft.color = pickOther(lib.colors.map(c => c.id), draft.color);
   if (!locks.has('number')) draft.number = pickOther(lib.manifest.magicNumbers, draft.number);
-  if (!locks.has('background') && lib.get('background', draft.background)?.type === 'solid') {
-    draft.bgColor = pickOther(lib.manifest.solidColors || [draft.bgColor], draft.bgColor);
-  }
   for (const f of FEATURES) if (!locks.has(f)) draft.transforms[f] = identityTransform();
 }
 
