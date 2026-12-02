@@ -126,9 +126,9 @@ try {
         const ct = scene.querySelector('[data-character]').transform.baseVal.consolidate().matrix;
         const x0 = ct.a * ch.x + ct.e, y0 = ct.d * ch.y + ct.f, x1 = x0 + ct.a * ch.width, y1 = y0 + ct.d * ch.height;
         const inside = x0 >= 60 && y0 >= 60 && x1 <= 940 && y1 <= 875; // clear of the name banner
-        // per-body layering: headBehindBody draws the body over the stem; features always on top
+        // layering: body behind head for every combination; features always on top
         const layers = [...scene.querySelectorAll('[data-character] > [data-layer], [data-character] > [data-features]')].map(n => n.dataset.layer || 'features');
-        const orderOK = (b.headBehindBody ? layers.join() === 'head,body,features' : layers.join() === 'body,head,features');
+        const orderOK = layers.join() === 'body,head,features';
         out.push({ combo: `${h.id}+${b.id}`, ok: !!headArt && !!bodyArt && neckOK && inside && orderOK, box: [x0, y0, x1, y1].map(Math.round), layers: layers.join('>'), scale: +ct.a.toFixed(3) });
       }
       return out;
@@ -157,20 +157,19 @@ try {
     await commit(page, { head: 'head-05', body: 'body-01', eyes: 'eyes-07', mouth: 'mouth-04' });
     for (const f of ['eyes', 'mouth']) assert(await page.locator(`#preview [data-feature="${f}"] > svg`).count() === 1, `${f} missing`);
     await page.click('#tab-eyes');
-    if (!(await page.locator('.adjust.is-open').count())) await page.click('.adjust-toggle');
-    await page.waitForTimeout(350);
+    assert(await page.getAttribute('#dock .seg-btn[data-target="eyes"]', 'aria-checked') === 'true', 'command box should be editing the eyes');
     const t0 = await page.getAttribute('#preview [data-feature="eyes"]', 'transform');
-    for (const a of ['right', 'right', 'down', 'bigger', 'cw', 'flip']) await page.click(`[data-adjust="${a}"]`);
+    for (const a of ['right', 'right', 'down', 'bigger', 'cw', 'flip']) await page.click(`#dock [data-adjust="${a}"]`);
     let t = (await S(page)).transforms.eyes;
     assert(t.x === 6 && t.y === 3, `move wrong: ${JSON.stringify(t)}`);
     assert(t.s > 1.07 && t.s < 1.09, `scale wrong: ${t.s}`);
     assert(t.r === 5 && t.f === true, `rotate/flip wrong: ${JSON.stringify(t)}`);
     const t1 = await page.getAttribute('#preview [data-feature="eyes"]', 'transform');
     assert(t1 !== t0 && /scale\(-/.test(t1), 'DOM transform not updated / not flipped');
-    for (const a of ['left', 'up', 'smaller', 'ccw']) await page.click(`[data-adjust="${a}"]`);
+    for (const a of ['left', 'up', 'smaller', 'ccw']) await page.click(`#dock [data-adjust="${a}"]`);
     const s = await S(page);
     assert(s.transforms.mouth.x === 0 && s.transforms.mouth.s === 1, 'other features were affected');
-    await page.click('[data-adjust="reset"]');
+    await page.click('#dock [data-adjust="reset"]');
     t = (await S(page)).transforms.eyes;
     assert(t.x === 0 && t.y === 0 && t.s === 1 && t.r === 0 && !t.f, 'reset failed');
     await shot(page, 'desktop-adjust');
@@ -186,7 +185,8 @@ try {
     await page.mouse.up();
     const s = await S(page);
     assert(s.transforms.mouth.x > 8 && s.transforms.mouth.y > 4, `drag not applied: ${JSON.stringify(s.transforms.mouth)}`);
-    assert(await page.evaluate(() => window.MushMash.app.tab) === 'mouth', 'dragging should select the Mouth tab');
+    assert(await page.evaluate(() => window.MushMash.app.target) === 'mouth', 'dragging should point the command box at the mouth');
+    assert(await page.getAttribute('#dock .seg-btn[data-target="mouth"]', 'aria-checked') === 'true', 'command box does not show Mouth');
     assert(await page.evaluate(() => window.MushMash.store.past.length) === undoDepth + 1, 'drag should be exactly one undo step');
   });
 
@@ -270,32 +270,30 @@ try {
     assert(cx <= pv.x + pv.width && cy <= pv.y + pv.height && cx > pv.x + pv.width * 0.9, `eyes escaped the square: centre ${cx},${cy}`);
     // reset brings it home
     await page.click('#tab-eyes');
-    if (!(await page.locator('.adjust.is-open').count())) await page.click('.adjust-toggle');
-    await page.waitForTimeout(350);
-    await page.click('[data-adjust="reset"]'); await settle(page);
+    await page.click('#dock [data-adjust="reset"]'); await settle(page);
     const t0 = (await S(page)).transforms.eyes;
     assert(t0.x === 0 && t0.y === 0 && t0.s === 1, 'reset did not restore the eyes');
 
     // mouth: slider to max and min, buttons respect the limits, overlaps cap and body
     await page.click('#tab-mouth');
     const limits = await page.evaluate(async () => (await import('./js/state.js')).FEATURE_LIMITS);
-    await page.locator('.size-slider input').fill('1000'); await settle(page);
+    await page.locator('#dock .dock-tools .dock-range').fill('1000'); await settle(page);
     let ms = (await S(page)).transforms.mouth.s;
     assert(Math.abs(ms - limits.maxScale) < 0.01, `slider max → ${ms}`);
     const big = await page.locator('#preview [data-feature="mouth"] > svg').boundingBox();
     const head2 = await page.locator('#preview [data-head] > svg').boundingBox();
     assert(big.width > head2.width * 0.9, 'mouth at max size should be able to overlap well beyond the stem');
-    await page.click('[data-adjust="bigger"]'); ms = (await S(page)).transforms.mouth.s;
+    await page.click('#dock [data-adjust="bigger"]'); ms = (await S(page)).transforms.mouth.s;
     assert(ms <= limits.maxScale + 1e-9, `bigger exceeded max: ${ms}`);
-    await page.locator('.size-slider input').fill('0'); await settle(page);
+    await page.locator('#dock .dock-tools .dock-range').fill('0'); await settle(page);
     ms = (await S(page)).transforms.mouth.s;
     assert(Math.abs(ms - limits.minScale) < 0.001, `slider min → ${ms}`);
-    await page.click('[data-adjust="smaller"]'); ms = (await S(page)).transforms.mouth.s;
+    await page.click('#dock [data-adjust="smaller"]'); ms = (await S(page)).transforms.mouth.s;
     assert(ms >= limits.minScale - 1e-9, `smaller went below min: ${ms}`);
     // size changes keep the centre fixed
-    await page.locator('.size-slider input').fill('600'); await settle(page);
+    await page.locator('#dock .dock-tools .dock-range').fill('600'); await settle(page);
     const c1 = await page.locator('#preview [data-feature="mouth"] > svg').boundingBox();
-    await page.locator('.size-slider input').fill('800'); await settle(page);
+    await page.locator('#dock .dock-tools .dock-range').fill('800'); await settle(page);
     const c2 = await page.locator('#preview [data-feature="mouth"] > svg').boundingBox();
     assert(Math.abs((c1.x + c1.width / 2) - (c2.x + c2.width / 2)) < 1.5 && Math.abs((c1.y + c1.height / 2) - (c2.y + c2.height / 2)) < 1.5, 'scaling moved the centre');
     // features stay on top of head and body
@@ -392,7 +390,7 @@ try {
       return { pill: pill.x >= 0 && pill.x + pill.width <= 1000, text: t.x >= pill.x && t.x + t.width <= pill.x + pill.width + 1 };
     });
     assert(fit.pill && fit.text, `long name overflows: ${JSON.stringify(fit)}`);
-    assert((await page.textContent('.filename')) === 'Professor-Wobblebottom-the-Magnificent.png', 'filename');
+    assert((await page.textContent('.filename')) === 'professor-wobblebottom-the-magnificent.png', 'filename');
     await page.click('.switch-row');
     assert(await page.locator('#preview .mm-name').count() === 0, 'hide name failed');
     await page.click('.switch-row');
@@ -407,7 +405,7 @@ try {
     await page.click('#tab-color');
     await page.click('.tile[data-id="green"]');
     await page.click('#tab-eyes');
-    await page.click('[data-adjust="flip"]');
+    await page.click('#dock [data-adjust="flip"]');
     let s = await S(page);
     assert(s.eyes === 'eyes-30' && s.color === 'green' && s.transforms.eyes.f, 'setup');
     await page.click('#undo'); s = await S(page); assert(!s.transforms.eyes.f, 'undo transform');
@@ -433,7 +431,7 @@ try {
 
   await test('character is saved locally and restored after reload', async () => {
     await commit(page, { head: 'head-04', body: 'body-05', color: 'yellow', number: 6, zodiac: 'pisces', name: 'Gloop', eyes: 'eyes-60', mouth: 'mouth-39' });
-    await page.evaluate(() => window.MushMash.store.commit(d => { d.transforms.mouth = { x: 10, y: -4, s: 1.2, r: 15, f: true }; }));
+    await page.evaluate(() => window.MushMash.store.commit(d => { d.transforms.mouth = { x: 10, y: -4, s: 1.2, r: 15, f: true, sp: 0 }; }));
     await page.evaluate(() => window.MushMash.store.toggleLock('zodiac'));
     const before = await S(page);
     await page.reload();
@@ -511,11 +509,221 @@ try {
     await page.click('#export');
     await page.waitForSelector('#exportDialog .export-figure img', { timeout: 10000 });
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#exportDialog .export-actions .btn-primary')]);
-    assert(download.suggestedFilename() === 'Gloop.png', `filename ${download.suggestedFilename()}`);
+    const path = await download.path();
+    const sharp = (await import('sharp')).default;
+    const meta = await sharp(path).metadata();
+    assert(meta.format === 'png' && meta.width === 2048 && meta.height === 2048 && meta.hasAlpha, `downloaded file is not a 2048² PNG: ${JSON.stringify({ f: meta.format, w: meta.width, h: meta.height })}`);
+    const status = await page.textContent('#exportDialog .export-status');
+    assert(/gloop\.png/.test(status) && !/^Saved/.test(status), `status should name the file without claiming a confirmed save: "${status}"`);
+    assert(download.suggestedFilename() === 'gloop.png', `filename ${download.suggestedFilename()}`);
     const dims = await page.evaluate(() => { const i = document.querySelector('#exportDialog img'); return [i.naturalWidth, i.naturalHeight]; });
     assert(dims[0] === 2048 && dims[1] === 2048, `dialog image ${dims}`);
     await shot(page, 'desktop-export');
     await page.click('#exportDialog .dialog-close');
+  });
+
+  await test('layout: no header branding; artboard top aligns with the panel; command box sits directly under the artboard', async () => {
+    const r = await page.evaluate(() => {
+      const b = s => document.querySelector(s)?.getBoundingClientRect();
+      const pc = b('.preview-card'), ed = b('.editor'), dk = b('#dock'), ac = b('.actions');
+      return {
+        header: !!document.querySelector('header, .topbar, .brand, .wordmark'),
+        brandText: /MushMash|Character Creator/.test([...document.querySelectorAll('.app *')].filter(e => e.children.length === 0).map(e => e.textContent).join(' ')),
+        topAlign: Math.abs(pc.top - ed.top), dockGap: dk.top - pc.bottom, dockW: Math.abs(dk.width - pc.width), dockLeft: Math.abs(dk.left - pc.left),
+        actionsBelow: ac.top >= dk.bottom, inPanel: !!document.querySelector('#panel [data-adjust], #panel .adjust')
+      };
+    });
+    assert(!r.header && !r.brandText, 'header/branding still present');
+    assert(r.topAlign < 1, `artboard top is ${r.topAlign}px off the panel top`);
+    assert(r.dockGap >= 0 && r.dockGap <= 16 && r.dockW < 1 && r.dockLeft < 1 && r.actionsBelow, 'command box not directly under the artboard: ' + JSON.stringify(r));
+    assert(!r.inPanel, 'an old command box is still inside the customisation panel');
+    // the controls stay reachable while browsing a long library
+    await page.click('#tab-eyes');
+    await page.evaluate(() => { const p = document.querySelector('#panel'); p.scrollTop = p.scrollHeight; });
+    const vis = await page.evaluate(() => { const r = document.querySelector('#dock [data-adjust="up"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+    assert(vis, 'command box scrolled out of view while browsing eyes');
+  });
+
+  await test('layering: body behind head and features in front, for every body (Meditator stays centred)', async () => {
+    const r = await page.evaluate(async () => {
+      const { lib, store, app } = window.MushMash; const out = [];
+      for (const b of lib.list('body')) {
+        store.commit(d => { d.body = b.id; d.head = 'head-05'; }); await app.idle;
+        const ch = document.querySelector('#preview [data-character]');
+        out.push([...ch.children].map(n => n.dataset.layer || 'features').join('>'));
+      }
+      return { orders: out, neck: lib.get('body', 'body-03').anchors.neck };
+    });
+    assert(r.orders.every(o => o === 'body>head>features'), r.orders.join(' | '));
+    assert(r.neck[0] === 141 && r.neck[1] === 22, 'Meditator position changed: ' + r.neck);
+    // the export uses the same order (it is a clone of this scene)
+    const exportOrder = await page.evaluate(async () => {
+      const { sceneToSVGString } = await import('./js/export.js');
+      const doc = new DOMParser().parseFromString(await sceneToSVGString(document.querySelector('#preview svg'), 2048), 'image/svg+xml');
+      return [...doc.querySelector('[data-character]').children].map(n => n.getAttribute('data-layer') || 'features').join('>');
+    });
+    assert(exportOrder === 'body>head>features', 'export order: ' + exportOrder);
+  });
+
+  await test('eye spacing: 51 of 64 designs support it; eyes move symmetrically, centre fixed, no stretching', async () => {
+    const report = await page.evaluate(async () => {
+      const { lib } = window.MushMash; const { eyeSplit } = await import('./js/renderer.js');
+      const out = { ok: [], no: [] };
+      for (const a of lib.list('eyes')) { await lib.load(a.file); (eyeSplit(lib, a).ok ? out.ok : out.no).push(a.id); }
+      return out;
+    });
+    console.log(`      eye spacing unsupported (${report.no.length}): ${report.no.join(', ')}`);
+    assert(report.ok.length === 51 && report.no.length === 13, `${report.ok.length} supported / ${report.no.length} not`);
+    await commit(page, { head: 'head-05', body: 'body-01', eyes: 'eyes-41', mouth: 'mouth-17', name: '' });
+    await page.evaluate(() => window.MushMash.store.commit(d => { d.transforms.eyes = { x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 }; }));
+    await settle(page);
+    const measure = () => page.evaluate(() => {
+      const g = document.querySelector('#preview [data-feature="eyes"] > svg');
+      const parts = [...g.querySelectorAll('circle, ellipse, path')].map(e => e.getBoundingClientRect()).filter(r => r.width);
+      const all = g.getBoundingClientRect();
+      const mid = all.x + all.width / 2;
+      const L = parts.filter(r => r.x + r.width / 2 < mid), R = parts.filter(r => r.x + r.width / 2 >= mid);
+      const span = rs => [Math.min(...rs.map(r => r.left)), Math.max(...rs.map(r => r.right))];
+      return { mid, L: span(L), R: span(R), wL: span(L)[1] - span(L)[0], wR: span(R)[1] - span(R)[0] };
+    });
+    const m0 = await measure();
+    await page.click('#tab-eyes');
+    await page.locator('#dock .dock-spacing .dock-range').fill('100'); await settle(page);
+    const m1 = await measure();
+    assert(Math.abs(m1.mid - m0.mid) < 1, `pair centre moved ${m1.mid - m0.mid}px`);
+    assert(m1.L[0] < m0.L[0] - 3 && m1.R[1] > m0.R[1] + 3, 'eyes did not move apart');
+    assert(Math.abs((m0.L[0] - m1.L[0]) - (m1.R[1] - m0.R[1])) < 1, 'eyes did not move symmetrically');
+    assert(Math.abs(m1.wL - m0.wL) < 0.5 && Math.abs(m1.wR - m0.wR) < 0.5, 'an eye was stretched');
+    await page.locator('#dock .dock-spacing .dock-range').fill('-100'); await settle(page);
+    const m2 = await measure();
+    assert(m2.L[1] > m0.L[1] && m2.R[0] < m0.R[0] && m2.L[1] <= m2.R[0] + 1, 'eyes did not move closer (or crossed over)');
+    // stored, undoable, saved, and the reset button restores "as drawn"
+    assert((await S(page)).transforms.eyes.sp === -1, 'spacing not stored');
+    await page.click('#undo'); assert((await S(page)).transforms.eyes.sp === 1, 'undo did not restore previous spacing');
+    await page.click('#redo'); assert((await S(page)).transforms.eyes.sp === -1, 'redo failed');
+    await page.click('#dock [data-adjust="wider"]'); assert((await S(page)).transforms.eyes.sp > -1, 'wider button did nothing');
+    await page.click('#dock [data-adjust="spreset"]'); assert((await S(page)).transforms.eyes.sp === 0, 'spacing reset failed');
+    // export carries the spacing
+    await page.locator('#dock .dock-spacing .dock-range').fill('100'); await settle(page);
+    const inPng = await page.evaluate(async () => {
+      const { sceneToSVGString } = await import('./js/export.js');
+      return (await sceneToSVGString(document.querySelector('#preview svg'), 2048)).includes('data-eye="left"');
+    });
+    assert(inPng, 'spacing groups missing from the export SVG');
+    // unsupported design: control disabled with an explanation, artwork untouched
+    await commit(page, { eyes: 'eyes-34' });
+    const off = await page.evaluate(() => ({
+      disabled: document.querySelector('#dock .dock-spacing .dock-range').disabled,
+      note: !document.querySelector('#dock .dock-note').hidden,
+      wrapped: !!document.querySelector('#preview [data-eye]')
+    }));
+    assert(off.disabled && off.note && !off.wrapped, 'unsupported eyes: ' + JSON.stringify(off));
+    await page.click('#randomize'); assert((await S(page)).transforms.eyes.sp === 0, 'randomize should reset spacing');
+  });
+
+  await test('export works in a sandboxed viewer: claude.ai downloads capability receives the PNG; plain sandbox never fakes success', async () => {
+    const harness = `<!doctype html><body style="margin:0"><iframe id="f" src="${URL}" sandbox="allow-scripts allow-same-origin allow-modals" style="width:1400px;height:880px;border:0"></iframe>`;
+    for (const mode of ['claude', 'plain']) {
+      const c2 = await browser.newContext({ viewport: { width: 1400, height: 880 }, acceptDownloads: true });
+      if (mode === 'claude') await c2.addInitScript((port) => {
+        if (location.port !== port) return;
+        window.__saved = [];
+        window.claude = { use: async (n) => (n === 'downloads' ? Object.freeze({ save: async ({ filename, data }) => { const u = new Uint8Array(await data.arrayBuffer()); window.__saved.push({ filename, size: u.length, sig: String.fromCharCode(...u.slice(1, 4)) }); return { status: 'saved' }; } }) : null) };
+      }, String(PORT));
+      const p2 = await c2.newPage();
+      const errs = []; p2.on('pageerror', e => errs.push(e.message));
+      let downloads = 0; p2.on('download', () => downloads++);
+      await p2.setContent(harness);
+      const fr = await (await p2.waitForSelector('#f')).contentFrame();
+      await fr.waitForSelector('body.is-ready');
+      await fr.evaluate(() => window.MushMash.store.commit(d => { d.name = 'Peep'; }));
+      await fr.click('#export');
+      await fr.click('#export', { force: true, trial: false }).catch(() => {}); // a second click must be ignored
+      await fr.waitForSelector('#exportDialog .export-figure img', { timeout: 15000 });
+      await fr.click('#exportDialog .export-actions .btn-primary');
+      await fr.waitForFunction(() => { const t = document.querySelector('.export-status')?.textContent.trim(); return t && t !== 'Saving…'; }, null, { timeout: 5000 });
+      const status = await fr.textContent('.export-status');
+      if (mode === 'claude') {
+        const saved = await fr.evaluate(() => window.__saved);
+        assert(saved.length === 1 && saved[0].filename === 'peep.png' && saved[0].sig === 'PNG' && saved[0].size > 50000, 'capability save: ' + JSON.stringify(saved));
+        assert(/^Saved peep\.png/.test(status), `status: ${status}`);
+      } else {
+        assert(downloads === 0, 'expected the sandbox to block the download');
+        assert(!/^Saved/.test(status) && /Save Image/.test(status), `plain sandbox must not claim success: "${status}"`);
+      }
+      const img = await fr.evaluate(() => { const i = document.querySelector('#exportDialog img'); return [i.naturalWidth, i.naturalHeight, i.src.slice(0, 15)]; });
+      assert(img[0] === 2048 && img[1] === 2048 && img[2] === 'data:image/png;', 'dialog image should be the full 2048² PNG (data URL): ' + img);
+      assert(errs.length === 0, errs.join(' | '));
+      await c2.close();
+    }
+  });
+
+  await test('export: busy state, no duplicate exports, and visible errors when PNG creation fails', async () => {
+    await page.reload(); await page.waitForSelector('body.is-ready'); await page.waitForSelector('#splash', { state: 'detached' });
+    // double click → only one export runs
+    const runs = await page.evaluate(async () => {
+      const app = window.MushMash.app; let n = 0; const orig = app.openExport.bind(app);
+      const btn = document.querySelector('#export');
+      btn.click(); btn.click(); btn.click();
+      const busy = btn.getAttribute('aria-busy') === 'true' && btn.disabled;
+      await new Promise(r => { const t = setInterval(() => { if (!app._exporting) { clearInterval(t); r(); } }, 50); });
+      return { busy, restored: !btn.disabled && btn.getAttribute('aria-busy') === 'false', imgs: document.querySelectorAll('#exportDialog .export-figure img').length };
+    });
+    assert(runs.busy && runs.restored && runs.imgs === 1, 'busy/duplicate guard: ' + JSON.stringify(runs));
+    await page.click('#exportDialog .dialog-close');
+    // force the encoder to fail → readable error, retry button, toast, button restored
+    const fail = await page.evaluate(async () => {
+      const proto = HTMLCanvasElement.prototype; const tb = proto.toBlob, td = proto.toDataURL;
+      proto.toBlob = function () { throw new Error('boom'); }; proto.toDataURL = () => 'data:,';
+      await window.MushMash.app.openExport();
+      proto.toBlob = tb; proto.toDataURL = td;
+      return { error: document.querySelector('#exportDialog .export-error')?.textContent || '', retry: !!document.querySelector('#exportDialog .export-actions .btn'), toast: document.querySelector('#toast').textContent, btn: !document.querySelector('#export').disabled };
+    });
+    assert(/couldn.t be created/i.test(fail.error) && fail.retry && /Export failed/.test(fail.toast) && fail.btn, 'failure handling: ' + JSON.stringify(fail));
+    await page.click('#exportDialog .export-actions .btn'); // "Try again" now succeeds
+    await page.waitForSelector('#exportDialog .export-figure img', { timeout: 15000 });
+    await page.click('#exportDialog .dialog-close');
+    page.errors.length = 0; // the console.error from the deliberate failure above is expected
+  });
+
+  await test('exports match the preview across colours, names, transforms, transparent and solid canvas', async () => {
+    const sharp = (await import('sharp')).default;
+    const cases = [
+      { color: 'red', name: 'Peep', showName: true, canvas: '#ffffff', head: 'head-01', body: 'body-03', t: { x: 20, y: -10, s: 1.6, r: 10, f: true, sp: 0.5 } },
+      { color: 'yellow', name: 'Puff', showName: false, canvas: '#d9e3cc', head: 'head-03', body: 'body-04', t: { x: -40, y: 30, s: 0.6, r: -20, f: false, sp: -0.6 } },
+      { color: 'blue', name: '', showName: true, canvas: '#ffffff', head: 'head-04', body: 'body-02', t: { x: 0, y: 0, s: 1, r: 0, f: false, sp: 0 } },
+      { color: 'green', name: 'Rue', showName: true, canvas: null, head: 'head-02', body: 'body-05', t: { x: 60, y: 80, s: 2.2, r: 0, f: false, sp: 1 } }
+    ];
+    await page.click('#tab-zodiac');
+    for (const c of cases) {
+      await page.evaluate(async (c) => {
+        const { lib, store, app } = window.MushMash;
+        lib.manifest.layout.canvasColor = c.canvas;
+        store.commit(d => { Object.assign(d, { color: c.color, name: c.name, showName: c.showName, head: c.head, body: c.body, eyes: 'eyes-01', mouth: 'mouth-33', number: 5, zodiac: 'scorpio' }); d.transforms.eyes = { ...c.t }; d.transforms.mouth = { ...c.t, sp: 0, x: -c.t.x }; });
+        await app.idle;
+      }, c);
+      await page.waitForTimeout(600); // let the "pop" animation on changed parts finish before the screenshot
+      const shotBuf = await page.locator('#preview').screenshot();
+      const exported = await page.evaluate(async () => {
+        const { exportPNG } = await import('./js/export.js');
+        const { blob } = await exportPNG(document.querySelector('#preview svg'), 2048);
+        return [...new Uint8Array(await blob.arrayBuffer())];
+      });
+      const meta = await sharp(Buffer.from(exported)).metadata();
+      assert(meta.width === 2048 && meta.height === 2048 && meta.format === 'png', `${c.color}: not 2048² PNG`);
+      if (c.canvas) {
+        const { width: W, height: H } = await sharp(shotBuf).metadata();
+        const a = await sharp(shotBuf).removeAlpha().raw().toBuffer();
+        const b = await sharp(Buffer.from(exported)).resize(W, H).flatten({ background: '#ffffff' }).removeAlpha().raw().toBuffer();
+        let sum = 0, n = 0;
+        for (let y = 12; y < H - 12; y++) for (let x = 12; x < W - 12; x++) { const i = (y * W + x) * 3; for (let k = 0; k < 3; k++) { sum += Math.abs(a[i + k] - b[i + k]); n++; } }
+        assert(sum / n < 4, `${c.color}/${c.name || 'unnamed'}: export differs from preview (${(sum / n).toFixed(2)})`);
+      } else {
+        const corner = await sharp(Buffer.from(exported)).extract({ left: 0, top: 0, width: 4, height: 4 }).raw().toBuffer();
+        assert(corner[3] === 0, 'transparent canvas exported opaque');
+      }
+    }
+    await page.evaluate(async () => { const { lib, app } = window.MushMash; lib.manifest.layout.canvasColor = null; app.renderPreview(); await app.idle; });
   });
 
   await test('theme slider switches light/dark (starts dark) and persists', async () => {
@@ -546,10 +754,10 @@ try {
       const r = await p2.evaluate(() => {
         const vis = (sel) => { const b = document.querySelector(sel).getBoundingClientRect(); return b.top >= 0 && b.left >= 0 && b.bottom <= innerHeight + 1 && b.right <= innerWidth + 1 && b.width > 0; };
         const p = document.querySelector('.preview-card').getBoundingClientRect(), e = document.querySelector('.editor').getBoundingClientRect();
-        return { preview: vis('.preview-card'), actions: vis('.actions'), tabs: vis('#tabs'), editor: vis('.editor'), side: p.right <= e.left, size: Math.round(p.width),
+        return { preview: vis('.preview-card'), dock: vis('#dock'), actions: vis('.actions'), tabs: vis('#tabs'), editor: vis('.editor'), side: p.right <= e.left, size: Math.round(p.width),
           overflow: document.documentElement.scrollWidth > innerWidth || document.documentElement.scrollHeight > innerHeight + 1 };
       });
-      assert(r.preview && r.actions && r.tabs && r.editor && r.side && !r.overflow && r.size >= 420, JSON.stringify(r));
+      assert(r.preview && r.dock && r.actions && r.tabs && r.editor && r.side && !r.overflow && r.size >= 420, JSON.stringify(r));
       await p2.click('#tab-mouth'); await p2.click('.tile[data-id="mouth-30"]'); await p2.evaluate(() => window.MushMash.app.idle);
       assert((await S(p2)).mouth === 'mouth-30', 'picking failed');
       await shot(p2, `desktop-${w}x${h}`);
@@ -580,7 +788,8 @@ try {
         };
       }, deviceWidth);
       assert(!layout.overflowX, 'horizontal overflow');
-      assert(await m.evaluate(() => { const w = document.querySelector('.wordmark'); return w.scrollWidth <= w.clientWidth; }), 'wordmark is clipped');
+      // command box sits under the artboard, before the customisation panel
+      assert(await m.evaluate(() => { const d = document.querySelector('#dock').getBoundingClientRect(), p = document.querySelector('.preview-card').getBoundingClientRect(), e = document.querySelector('.editor').getBoundingClientRect(); return d.top >= p.bottom - 1 && d.bottom <= e.top + 1; }), 'command box is not between the artboard and the panel');
       assert(layout.previewVisible && layout.actionsVisible, JSON.stringify(layout));
       assert(layout.panelHeight > 140, `panel too small (${layout.panelHeight}px)`);
       // tap a tab, tap a tile
@@ -588,8 +797,8 @@ try {
       await m.tap('.tile[data-id="mouth-38"]');
       assert((await S(m)).mouth === 'mouth-38', 'tap select failed');
       await settle(m);
-      const previewStill = await m.evaluate(() => { const p = document.querySelector('.preview-card').getBoundingClientRect(); return p.top >= 0 && p.bottom <= innerHeight; });
-      assert(previewStill, 'preview scrolled out of view');
+      // mobile (paused): the page scrolls; come back to the artboard for the drag test
+      await m.evaluate(() => window.scrollTo(0, 0)); await m.waitForTimeout(200);
       // touch drag of a feature via CDP touch events
       const box = await m.locator('#preview [data-feature="mouth"] > svg').boundingBox();
       const cdp = await mctx.newCDPSession(m);
@@ -606,13 +815,10 @@ try {
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
       };
       await m.waitForTimeout(500); // separate gestures, as a person would
-      if (!(await m.locator('.adjust.is-open').count())) await touchAt('.adjust-toggle');
-      await m.waitForTimeout(450);
-      assert(await m.locator('.adjust.is-open').count() === 1, 'adjust panel did not open on touch');
-      assert(await m.evaluate((dw) => document.documentElement.scrollWidth <= dw + 1 && innerWidth <= dw + 1, deviceWidth), 'horizontal overflow with adjust controls open');
+      assert(await m.evaluate((dw) => document.documentElement.scrollWidth <= dw + 1 && innerWidth <= dw + 1, deviceWidth), 'horizontal overflow with the command box');
       // Real touch at the button's centre (Playwright's tap() hit-test drifts inside nested scrollers under emulation).
       const c = await m.evaluate(() => {
-        const b = document.querySelector('[data-adjust="bigger"]');
+        const b = document.querySelector('#dock [data-adjust="bigger"]');
         b.scrollIntoView({ block: 'center' });
         const r = b.getBoundingClientRect();
         const x = r.x + r.width / 2, y = r.y + r.height / 2;

@@ -12,7 +12,6 @@
  *
  * Layer order (back → front):
  *   canvas colour (optional) · body · head · eyes · mouth · magic number · zodiac · name
- *   (per body, "headBehindBody" swaps body and head; eyes and mouth always stay on top)
  */
 
 import { FEATURES, FEATURE_LIMITS } from './state.js';
@@ -144,20 +143,14 @@ export function renderScene(lib, state) {
   const [hx, hy] = headOffset(lib, state);
   const headTransform = `translate(${r2(hx)} ${r2(hy)})`;
 
-  // 2–3. Body and head. Normally the head is drawn over the body; a body with
-  // "headBehindBody": true (e.g. an outlined collar) draws over the head's stem instead.
-  const drawBody = () => {
-    const bodyLayer = layer('body', character);
-    const bodyArt = body && lib.instantiate(body.file, roles);
-    if (bodyArt) bodyLayer.appendChild(placeNative(bodyArt, lib.template(body.file).viewBox));
-  };
-  const drawHead = () => {
-    const headWrap = layer('head', character);
-    const headGroup = el('g', { 'data-head': '', transform: headTransform }, headWrap);
-    const headArt = head && lib.instantiate(head.file, roles);
-    if (headArt) headGroup.appendChild(placeNative(headArt, lib.template(head.file).viewBox));
-  };
-  if (body?.headBehindBody) { drawHead(); drawBody(); } else { drawBody(); drawHead(); }
+  // 2–3. Body, then head: every body sits behind the head, which overlaps its upper part
+  const bodyLayer = layer('body', character);
+  const bodyArt = body && lib.instantiate(body.file, roles);
+  if (bodyArt) bodyLayer.appendChild(placeNative(bodyArt, lib.template(body.file).viewBox));
+  const headWrap = layer('head', character);
+  const headGroup = el('g', { 'data-head': '', transform: headTransform }, headWrap);
+  const headArt = head && lib.instantiate(head.file, roles);
+  if (headArt) headGroup.appendChild(placeNative(headArt, lib.template(head.file).viewBox));
 
   // 4–5. Eyes and mouth: always on top of head and body, positioned in head coordinates
   const featureGroup = el('g', { 'data-features': '', transform: headTransform }, character);
@@ -167,6 +160,7 @@ export function renderScene(lib, state) {
     const art = asset && lib.instantiate(asset.file, roles);
     if (!art) continue;
     const g = el('g', { 'data-feature': slot, transform: featureTransform(lib, state, slot, clampFeature(lib, state, slot, state.transforms[slot])) }, wrap);
+    if (slot === 'eyes') applyEyeSpacing(lib, asset, art, state.transforms.eyes.sp || 0);
     g.appendChild(placeNative(art, lib.template(asset.file).viewBox));
   }
 
@@ -258,7 +252,90 @@ export function decorateFeatures(svg, activeSlot) {
     const hit = el('rect', { class: 'mm-ui mm-hit', ...box, fill: 'transparent' });
     g.insertBefore(hit, art);
     if (slot === activeSlot) {
+      // dark halo + light dashed line: readable on every MushMash colour (UI only, never exported)
+      el('rect', { class: 'mm-ui mm-select-halo', ...box, rx: 14, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, g);
       el('rect', { class: 'mm-ui mm-select', ...box, rx: 14, fill: 'none', 'vector-effect': 'non-scaling-stroke' }, g);
     }
   }
+}
+
+/* ------------------------------------------------------------------ eye spacing */
+
+const splitCache = new Map(); // eye file -> { ok, sides: ['L'|'R'...], gap, eyeWidth } | { ok: false, reason }
+const PART_SKIP = new Set(['defs', 'title', 'desc', 'style']);
+const partsOf = (root) => {
+  let c = root;
+  const kids = n => [...n.children].filter(k => !PART_SKIP.has(k.localName));
+  while (kids(c).length === 1 && kids(c)[0].localName === 'g') c = kids(c)[0];
+  return { container: c, parts: kids(c) };
+};
+
+/**
+ * Can this eye design be spaced? Measures the real artwork once (off-screen) and checks
+ * that every top-level part sits wholly left or right of the pair's centre line.
+ * Designs with a part spanning the middle (a mask, joined lids, overlapping eyeballs)
+ * are reported as not adjustable — the artwork is never cut or stretched.
+ * A manifest entry can force it off with "spacing": false.
+ */
+export function eyeSplit(lib, asset) {
+  if (!asset?.file) return { ok: false, reason: 'none' };
+  if (asset.spacing === false) return { ok: false, reason: 'disabled' };
+  if (splitCache.has(asset.file)) return splitCache.get(asset.file);
+  const tpl = lib.template(asset.file);
+  if (!tpl) return { ok: false, reason: 'loading' }; // not cached: try again once loaded
+  const [vx, vy, vw, vh] = tpl.viewBox;
+  const host = document.createElementNS(SVG_NS, 'svg');
+  host.setAttribute('viewBox', tpl.viewBox.join(' '));
+  host.setAttribute('width', vw); host.setAttribute('height', vh);
+  host.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden;pointer-events:none';
+  const art = lib.instantiate(asset.file, null);
+  placeNative(art, tpl.viewBox);
+  host.appendChild(art);
+  document.body.appendChild(host);
+  let result;
+  try {
+    const { parts } = partsOf(art);
+    const hr = host.getBoundingClientRect();
+    const k = vw / (hr.width || vw);
+    const boxes = parts.map(p => { const r = p.getBoundingClientRect(); return [(r.left - hr.left) * k, (r.right - hr.left) * k]; });
+    const minX = Math.min(...boxes.map(b => b[0])), maxX = Math.max(...boxes.map(b => b[1]));
+    const mid = (minX + maxX) / 2, tol = (maxX - minX) * 0.02;
+    const sides = boxes.map(([l, r]) => (r <= mid + tol ? 'L' : l >= mid - tol ? 'R' : 'X'));
+    if (parts.length < 2 || sides.includes('X') || !sides.includes('L') || !sides.includes('R')) {
+      result = { ok: false, reason: 'joined' };
+    } else {
+      const leftEdge = Math.max(...boxes.filter((_, i) => sides[i] === 'L').map(b => b[1]));
+      const rightEdge = Math.min(...boxes.filter((_, i) => sides[i] === 'R').map(b => b[0]));
+      const gap = Math.max(0, rightEdge - leftEdge);
+      const eyeWidth = Math.max(leftEdge - minX, maxX - rightEdge);
+      result = { ok: true, sides, gap, eyeWidth };
+    }
+  } catch {
+    result = { ok: false, reason: 'error' };
+  } finally {
+    host.remove();
+  }
+  splitCache.set(asset.file, result);
+  return result;
+}
+
+/**
+ * Move the left and right eye in opposite directions around their shared centre.
+ * sp ∈ [-1, 1]: -1 = eyes just touch, 0 = as drawn, +1 = about one eye-width further apart.
+ * Parts are wrapped in two groups and translated — geometry and linework are untouched.
+ */
+export function applyEyeSpacing(lib, asset, art, sp) {
+  if (!sp) return;
+  const split = eyeSplit(lib, asset);
+  if (!split.ok) return;
+  const d = sp < 0 ? sp * split.gap / 2 : sp * split.eyeWidth * 0.9; // per-eye shift, art units
+  const { container, parts } = partsOf(art);
+  if (parts.length !== split.sides.length) return;
+  const gL = document.createElementNS(SVG_NS, 'g');
+  const gR = document.createElementNS(SVG_NS, 'g');
+  gL.setAttribute('data-eye', 'left'); gL.setAttribute('transform', `translate(${r2(-d)} 0)`);
+  gR.setAttribute('data-eye', 'right'); gR.setAttribute('transform', `translate(${r2(d)} 0)`);
+  container.insertBefore(gR, parts[0]);
+  container.insertBefore(gL, gR);
+  parts.forEach((p, i) => (split.sides[i] === 'L' ? gL : gR).appendChild(p));
 }

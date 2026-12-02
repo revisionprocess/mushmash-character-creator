@@ -40,11 +40,17 @@ export async function sceneToSVGString(sceneSvg, size) {
 }
 
 export async function exportPNG(sceneSvg, size = 2048) {
+  if (!sceneSvg) throw new Error('Nothing to export yet — the character is still loading.');
+  await document.fonts?.ready; // the name/number font must be ready before measuring/serialising
   const svgText = await sceneToSVGString(sceneSvg, size);
   const img = new Image();
   img.decoding = 'sync';
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgText);
-  await img.decode().catch(() => new Promise((res, rej) => { img.onload = res; img.onerror = rej; }));
+  await img.decode().catch(() => new Promise((res, rej) => {
+    if (img.complete && img.naturalWidth) return res();
+    img.onload = res;
+    img.onerror = () => rej(new Error('The browser could not render the artwork for export.'));
+  }));
   // Give embedded fonts a beat to settle (Safari occasionally paints the first frame early).
   await new Promise(r => setTimeout(r, 60));
 
@@ -54,14 +60,75 @@ export async function exportPNG(sceneSvg, size = 2048) {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, size, size);
-  const blob = await new Promise((res, rej) => canvas.toBlob(b => (b ? res(b) : rej(new Error('PNG encoding failed'))), 'image/png'));
+  const blob = await canvasToPNG(canvas);
+  if (!blob || !blob.size) throw new Error('The browser produced an empty image.');
   return { blob, canvas };
 }
 
+/** canvas.toBlob, with a toDataURL fallback for browsers where toBlob is missing or yields null. */
+async function canvasToPNG(canvas) {
+  const viaBlob = await new Promise(res => {
+    try { canvas.toBlob(b => res(b), 'image/png'); } catch { res(null); }
+  });
+  if (viaBlob && viaBlob.size) return viaBlob;
+  const url = canvas.toDataURL('image/png');
+  if (!url.startsWith('data:image/png')) throw new Error('This browser could not encode a PNG.');
+  return (await fetch(url)).blob();
+}
+
+/** "Sir Puffkins!" → "sir-puffkins.png"; unnamed → "mushmash-character.png". */
 export function safeFilename(name) {
-  const base = (name || '').normalize('NFKD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').slice(0, 48);
-  return `${base || 'my-shroomie'}.png`;
+  const base = (name || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9\s_-]/g, '').trim().replace(/[\s_]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+  return `${base || 'mushmash-character'}.png`;
+}
+
+/** Read a Blob as a data: URL (used to show the finished PNG without blob: URLs, which some hosts block). */
+export function blobToDataURL(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(r.error || new Error('Could not read the image.'));
+    r.readAsDataURL(blob);
+  });
+}
+
+/**
+ * The claude.ai artifact viewer blocks ordinary downloads; it offers a `downloads`
+ * capability instead. Resolves its namespace, or null on every other host
+ * (GitHub Pages, local, …). Memoised; never rejects.
+ */
+let downloadsCap;
+export function getDownloadsCapability() {
+  if (downloadsCap) return downloadsCap;
+  const use = window.claude?.use;
+  downloadsCap = typeof use === 'function'
+    ? Promise.race([window.claude.use('downloads'), new Promise(r => setTimeout(() => r(null), 10000))]).catch(() => null)
+    : Promise.resolve(null);
+  return downloadsCap;
+}
+
+/**
+ * Save the PNG the best way this environment allows. Never reports success it can't know.
+ * Resolves { method: 'claude' | 'browser', confirmed: boolean }; rejects with a readable Error,
+ * or an Error with `.cancelled = true` if the viewer declined.
+ */
+export async function saveFile(blob, filename) {
+  const cap = await getDownloadsCapability();
+  if (cap) {
+    try {
+      await cap.save({ filename, data: blob });
+      return { method: 'claude', confirmed: true };
+    } catch (err) {
+      const code = err?.code;
+      if (code === 'declined') { const e = new Error('Save cancelled.'); e.cancelled = true; throw e; }
+      if (code === 'rate_limited') throw new Error('A save is already waiting for confirmation.');
+      if (code === 'host_unavailable') throw new Error('This app cannot save files here. Open the creator in a browser to download.');
+      // unavailable / not granted / unknown: fall back to a normal browser download below
+    }
+  }
+  downloadBlob(blob, filename);
+  return { method: 'browser', confirmed: false };
 }
 
 export function downloadBlob(blob, filename) {
@@ -72,7 +139,8 @@ export function downloadBlob(blob, filename) {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
+  // Revoking too early cancels slow downloads (notably in Safari); a minute is plenty.
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 export function canShareFile(blob, filename) {
