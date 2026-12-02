@@ -1,4 +1,4 @@
-# MushMash Asset Guide (V3)
+# MushMash Asset Guide (V6)
 
 How the official artwork goes from Illustrator to the Character Creator. You can add, replace and fine-tune artwork without touching the app's code.
 
@@ -184,7 +184,24 @@ To give every export a plain colour instead, set one value in `manifest.json`:
 
 `null` (the default) means transparent.
 
-## 8. Names
+## 8. Identity row: number, suit and zodiac
+
+The bottom of the square is the character's identity: a divider line, the **name** (left), then three **white circles with black symbols**: magic number, playing-card suit, zodiac. They stay black and white whatever the character's colour.
+
+**Colour → suit (permanent).** Each official colour has its own suit, so the colour can also be read by people with colour vision deficiencies:
+
+| Colour | Suit |
+|---|---|
+| Red | Diamond |
+| Yellow | Spade |
+| Blue | Heart |
+| Green | Club |
+
+The mapping lives in `assets/palette.json` (`"suit"` on each colour). The suit artwork is in `assets/suits/` (`diamond.svg`, `spade.svg`, `heart.svg`, `club.svg`), listed in `manifest.json → suits`. These are temporary shapes: replace the files with your official ones (100 × 100 artboard, symbol centred, drawn in black or `currentColor`) and nothing else needs to change. Zodiac symbols follow the same rules.
+
+**Layout.** `manifest.json → layout.identity` holds `dividerY`, `rowY`, `circleR`, `circleGap`, `margin`, `fontSize` and `minFontSize`. Long names shrink, then squeeze, so they always end before the first circle. `layout.character.box` keeps every character above the divider.
+
+## 9. Names
 
 Names default to "Eyes 12", "Mouth 3" and so on. Set `"name"` on any manifest entry to rename it. Renames survive re-imports.
 

@@ -1,17 +1,54 @@
 {
   "_comment": "Official MushMash colour categories. Replace the hex values with the final palette. Role names must match the colourable-region names used in the SVG assets (mm-primary, mm-shade, mm-highlight, mm-skin).",
   "colors": [
-    { "id": "red", "name": "Red",
-      "roles": { "primary": "#e8453c", "shade": "#b8302a", "highlight": "#ff8a7e", "skin": "#fde6c8" } },
-    { "id": "yellow", "name": "Yellow",
-      "roles": { "primary": "#f5c23a", "shade": "#d1961a", "highlight": "#ffe28a", "skin": "#fde6c8" } },
-    { "id": "blue", "name": "Blue",
-      "roles": { "primary": "#3a8fd9", "shade": "#2a68a8", "highlight": "#86c6f7", "skin": "#fde6c8" } },
-    { "id": "green", "name": "Green",
-      "roles": { "primary": "#3fb54f", "shade": "#2b8a3a", "highlight": "#8adb92", "skin": "#fde6c8" } }
+    {
+      "id": "red",
+      "name": "Red",
+      "roles": {
+        "primary": "#e8453c",
+        "shade": "#b8302a",
+        "highlight": "#ff8a7e",
+        "skin": "#fde6c8"
+      },
+      "suit": "diamond"
+    },
+    {
+      "id": "yellow",
+      "name": "Yellow",
+      "roles": {
+        "primary": "#f5c23a",
+        "shade": "#d1961a",
+        "highlight": "#ffe28a",
+        "skin": "#fde6c8"
+      },
+      "suit": "spade"
+    },
+    {
+      "id": "blue",
+      "name": "Blue",
+      "roles": {
+        "primary": "#3a8fd9",
+        "shade": "#2a68a8",
+        "highlight": "#86c6f7",
+        "skin": "#fde6c8"
+      },
+      "suit": "heart"
+    },
+    {
+      "id": "green",
+      "name": "Green",
+      "roles": {
+        "primary": "#3fb54f",
+        "shade": "#2b8a3a",
+        "highlight": "#8adb92",
+        "skin": "#fde6c8"
+      },
+      "suit": "club"
+    }
   ],
   "neutrals": {
     "outline": "#2a2321",
     "cream": "#fff3df"
-  }
+  },
+  "_suit": "Each official colour has a permanent playing-card suit (accessibility: a second cue besides colour). Suit art lives in manifest.json \u2192 suits."
 }

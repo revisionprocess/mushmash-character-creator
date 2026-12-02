@@ -18,7 +18,7 @@ const serializer = new XMLSerializer();
 
 /** Category key in the manifest for each editable slot. */
 export const SLOT_TO_LIST = {
-  head: 'heads', body: 'bodies', eyes: 'eyes', mouth: 'mouths', zodiac: 'zodiac'
+  head: 'heads', body: 'bodies', eyes: 'eyes', mouth: 'mouths', zodiac: 'zodiac', suit: 'suits'
 };
 
 let uid = 0;
@@ -27,7 +27,7 @@ const pending = new Map();   // file path -> Promise (in-flight loads, shared)
 const failed = new Set();
 
 /** Categories fetched at start-up (small, always needed). Eyes and mouths load on demand. */
-const EAGER = ['heads', 'bodies', 'zodiac'];
+const EAGER = ['heads', 'bodies', 'zodiac', 'suits'];
 
 export class Library {
   constructor(manifest, palette) {
@@ -81,6 +81,8 @@ export class Library {
   list(slot) { return this.manifest[SLOT_TO_LIST[slot]] || []; }
   get(slot, id) { return this.list(slot).find(a => a.id === id) || null; }
   color(id) { return this.colors.find(c => c.id === id) || this.colors[0]; }
+  /** The permanent playing-card suit of a colour (palette.json → colors[].suit). */
+  suitFor(colorId) { return this.get('suit', this.color(colorId).suit); }
   template(file) { return file ? templates.get(file) || null : null; }
 
   /**
