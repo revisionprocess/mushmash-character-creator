@@ -107,7 +107,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   min-height: 0;
   container-type: size;
   display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 12px;
-  --below: 216px; /* command box (≈140) + action bar (52) + two gaps */
+  --below: 320px; /* transformation panel (≈244) + action bar (52) + two gaps */
   --stage-size: min(100cqw, calc(100cqh - var(--below)));
 }
 .preview-wrap { display: contents; }
@@ -186,7 +186,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 .btn-dark:active { box-shadow: 0 1px 0 var(--btn-dark-shadow); }
 .btn-ghost:active { box-shadow: inset 0 0 0 1px var(--line), 0 1px 0 var(--surface-3); }
 
-.actions { display: flex; gap: 12px; width: var(--stage-size, 100%); }
+.actions { display: flex; gap: 12px; width: var(--stage-size, 100%); container-type: inline-size; container-name: actions; }
+@container actions (max-width: 420px) {
+  .actions .btn-lg { font-size: 16px; padding: 10px 12px; gap: 8px; }
+  .actions .btn-reset .label-desktop { display: none; }
+  .actions .btn-reset { flex: 0 0 56px; padding: 0; }
+}
 .actions .btn { min-width: 0; }
 .actions .btn-random { flex: 1.5; }
 .actions #export { flex: 1; }
@@ -311,47 +316,111 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 
 .finish h3 { font-size: 15px; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
 
-/* ----------------------------------------------------- command box (dock) */
+/* ----------------------------------------------------- transformation panel (dock) */
+/* Four rows, like a game controller: feature · reset · random / D-pad · rotate · flip / scale / spacing */
 
 .dock {
   width: var(--stage-size, 100%); flex: none;
-  display: flex; flex-direction: column; gap: 6px; padding: 10px;
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
   border-radius: var(--radius); background: var(--surface);
   box-shadow: var(--shadow-sm), inset 0 0 0 1px var(--line);
+  -webkit-user-select: none; user-select: none;
+  container-type: inline-size; container-name: dock;
 }
-.dock-row { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 36px; }
-.dock-tools { gap: 12px; }
-.dock-group { display: flex; align-items: center; gap: 3px; }
-.dock-group:last-child { flex: 1; min-width: 0; }
+.dock-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .dock-spacer { flex: 1; }
+
+/* Row 1 */
 .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 12px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .seg-btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px;
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px;
   border: 0; border-radius: 9px; background: transparent; color: var(--muted);
-  font-weight: 600; font-size: 14px; cursor: pointer; transition: background .2s, color .2s;
+  font-weight: 600; font-size: 15px; cursor: pointer; transition: background .2s, color .2s;
 }
 .seg-btn .icon { width: 18px; height: 18px; }
 .seg-btn:hover { color: var(--text); }
 .seg-btn[aria-checked="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: 0 2px 0 var(--accent-shade); }
-.dock-badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.act-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px;
+  border: 0; border-radius: 12px; cursor: pointer; font-weight: 600; font-size: 15px;
+  background: var(--surface-2); color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--line), 0 3px 0 var(--surface-3);
+  transition: transform .1s var(--ease), box-shadow .1s, background .2s;
+}
+.act-btn .icon { width: 18px; height: 18px; }
+.act-btn:hover:not(:disabled) { background: var(--surface-3); }
+.act-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 1px var(--line); }
+.act-btn:disabled { opacity: .4; cursor: default; }
+
+/* Row 2: D-pad — one cross-shaped piece; its four arms are the buttons */
+.dock-mid { justify-content: space-between; padding: 2px 0 4px; }
+.dpad {
+  --cell: 36px;
+  position: relative; flex: none;
+  display: grid; grid-template-columns: repeat(3, var(--cell)); grid-template-rows: repeat(3, var(--cell));
+  filter: drop-shadow(0 3px 0 var(--surface-3));
+}
+.dpad::before, .dpad::after { content: ''; background: var(--surface-2); border-radius: 11px; box-shadow: inset 0 0 0 1px var(--line); }
+.dpad::before { grid-area: 1 / 2 / 4 / 3; }   /* vertical bar */
+.dpad::after { grid-area: 2 / 1 / 3 / 4; }    /* horizontal bar */
+.dpad .pad-btn {
+  position: relative; z-index: 1; width: auto; height: auto; border-radius: 9px;
+  background: transparent; box-shadow: none; color: var(--text); touch-action: none;
+}
+.dpad .pad-btn .icon { width: 22px; height: 22px; stroke-width: 2.6; }
+.dpad .d-up { grid-area: 1 / 2; } .dpad .d-left { grid-area: 2 / 1; } .dpad .d-right { grid-area: 2 / 3; } .dpad .d-down { grid-area: 3 / 2; }
+.dpad .d-center { grid-area: 2 / 2; z-index: 1; place-self: center; width: 12px; height: 12px; border-radius: 50%; background: var(--surface-3); box-shadow: inset 0 1px 2px rgba(0,0,0,.35); }
+.dpad .pad-btn:hover { background: color-mix(in srgb, var(--text) 7%, transparent); }
+.dpad .pad-btn:active, .dpad .pad-btn.is-pressed { background: var(--surface-3); transform: none; }
+.dpad .pad-btn.is-pressed .icon, .dpad .pad-btn:active .icon { transform: scale(.88); }
+/* the cross itself */
+.dpad::before, .dpad::after { pointer-events: none; }
+
+/* Row 2: rotate left · rotate right · flip */
+.turn { display: flex; gap: 10px; align-items: center; }
 .pad-btn {
   width: 36px; height: 36px; flex: none; border: 0; border-radius: 11px; cursor: pointer;
   display: grid; place-items: center; background: var(--surface-2); color: var(--text);
   box-shadow: inset 0 0 0 1px var(--line), 0 3px 0 var(--surface-3);
   transition: transform .1s var(--ease), box-shadow .1s, background .2s;
+  touch-action: manipulation;
 }
-.pad-btn .icon { width: 20px; height: 20px; }
+.pad-btn .icon { width: 20px; height: 20px; transition: transform .1s; }
 .pad-btn:hover:not(:disabled) { background: var(--surface-3); }
-.pad-btn:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 0 0 1px var(--line); }
+.pad-btn:active:not(:disabled), .pad-btn.is-pressed { transform: translateY(3px); box-shadow: inset 0 0 0 1px var(--line); }
 .pad-btn:disabled { opacity: .35; cursor: default; }
-.pad-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.pad-btn.pad-text { width: auto; padding: 0 12px; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; }
-.pad-btn.pad-text .icon { width: 18px; height: 18px; }
-.dock-range { flex: 1; min-width: 56px; height: 28px; accent-color: var(--accent); cursor: pointer; }
-.dock-out { width: 42px; flex: none; text-align: right; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.dock-label { font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; padding: 0 2px; }
-.dock-note { font-size: 13px; color: var(--muted); line-height: 1.3; }
-.dock-spacing.is-disabled > :not(.dock-label):not(.dock-note):not(datalist) { display: none; }
+.pad-btn.big-btn { width: 56px; height: 56px; border-radius: 16px; touch-action: none; }
+.pad-btn.big-btn .icon { width: 28px; height: 28px; }
+.pad-btn.big-text { width: auto; padding: 0 16px; display: inline-flex; gap: 8px; font-weight: 700; font-size: 16px; }
+.pad-btn.big-text .icon { width: 24px; height: 24px; }
+.pad-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); box-shadow: 0 3px 0 var(--accent-shade); }
+
+/* Narrow panels (small laptop heights, phones): keep every label whole by dropping
+   decorative icons first, then tightening — nothing overflows the artboard width. */
+@container dock (max-width: 460px) {
+  .seg-btn .icon, .act-btn .icon { display: none; }
+  .seg-btn { padding: 0 12px; }
+  .act-btn { padding: 0 12px; }
+  .turn { gap: 8px; }
+  .pad-btn.big-btn { height: 50px; }
+  .pad-btn.big-btn:not(.big-text) { width: 50px; }
+  .pad-btn.big-text { padding: 0 12px; }
+}
+@container dock (max-width: 330px) {
+  .seg-btn, .act-btn { padding: 0 9px; font-size: 14px; }
+  .pad-btn.big-btn { height: 44px; }
+  .pad-btn.big-btn:not(.big-text) { width: 44px; }
+  .pad-btn.big-text .icon { display: none; }
+  .dock-slider { grid-template-columns: 58px minmax(0, 1fr); }
+}
+
+/* Rows 3–4: sliders, labels aligned */
+.dock-slider { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 10px; min-height: 28px; cursor: pointer; }
+.dock-label { font-size: 14px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.dock-range { width: 100%; height: 28px; margin: 0; accent-color: var(--accent); cursor: pointer; touch-action: none; }
+.dock-slider.is-disabled { cursor: default; }
+.dock-slider.is-disabled .dock-label, .dock-slider.is-disabled .dock-range { opacity: .4; }
+.dock-range:disabled { cursor: default; }
 
 /* --------------------------------------------------------------- finish */
 
@@ -473,12 +542,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
   .stage { display: contents; }
   .preview-wrap { grid-area: preview; display: flex; justify-content: center; min-width: 0; }
   .actions { grid-area: actions; width: auto; }
-  .dock { grid-area: dock; width: auto; min-width: 0; padding: 8px; }
-  .dock-row { flex-wrap: wrap; row-gap: 6px; }
-  .dock-tools { gap: 8px; }
-  .dock-group:last-child { flex: 1 1 100%; } /* size slider gets its own line */
-  .seg-btn { padding: 0 10px; }
-  .dock-note { flex: 1 1 100%; }
+  .dock { grid-area: dock; width: auto; min-width: 0; padding: 10px; }
+  .dock-top { flex-wrap: wrap; row-gap: 6px; }
+  .dpad { --cell: 40px; }  /* bigger touch targets on phones */
   .preview-card { width: min(100%, 37dvh); padding: 6px; border-radius: 24px; }
   .preview { border-radius: 18px; }
   .editor { border-radius: 24px; }
@@ -525,6 +591,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 
 /* Small phones (iPhone SE / mini) */
 @media (max-width: 380px) {
+  .seg-btn { padding: 0 10px; }
+  .act-btn { padding: 0 10px; }
+  .turn { gap: 6px; }
+  .pad-btn.big-btn { width: 48px; height: 48px; }
+  .pad-btn.big-text { padding: 0 12px; }
   .icon-btn { width: 38px; height: 38px; }
   .theme-track { width: 60px; height: 38px; padding: 0 9px; }
   .theme-thumb { width: 28px; height: 28px; }

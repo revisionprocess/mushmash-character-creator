@@ -389,12 +389,14 @@ export class App {
    */
   buildDock() {
     const dock = this.el.dock;
-    const btn = (action, icon, label, opts = {}) => {
-      const b = h('button', { class: `pad-btn ${opts.cls || ''}`, type: 'button', 'data-adjust': action, 'aria-label': label, title: label }, icon);
-      this.bindRepeat(b, (n) => this.adjust(opts.slot || this.target, action, n), opts.repeat ?? true);
+    const btn = (action, inner, label, opts = {}) => {
+      const b = h('button', { class: `pad-btn ${opts.cls || ''}`, type: 'button', 'data-adjust': action, 'aria-label': label, title: label }, inner);
+      this.bindRepeat(b, (n) => this.adjust(this.target, action, n), opts.repeat ?? true);
       return b;
     };
-    const head = h('div', { class: 'dock-row dock-head' });
+
+    // Row 1 — which feature · Reset · Random
+    const top = h('div', { class: 'dock-row dock-top' });
     const seg = h('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Feature to adjust' });
     for (const slot of FEATURES) {
       const b = h('button', { class: 'seg-btn', type: 'button', role: 'radio', 'data-target': slot },
@@ -402,50 +404,63 @@ export class App {
       b.addEventListener('click', () => this.setTarget(slot));
       seg.appendChild(b);
     }
-    head.append(seg, h('span', { class: 'dock-badge', hidden: true }, 'edited'), h('span', { class: 'dock-spacer' }),
-      btn('flip', icons.flip, 'Flip horizontally', { repeat: false }),
-      (() => { const r = btn('reset', icons.reset, 'Reset this feature', { repeat: false, cls: 'pad-text' }); r.insertAdjacentHTML('beforeend', '<span>Reset</span>'); return r; })());
+    const reset = h('button', { class: 'act-btn', type: 'button', 'data-adjust': 'reset', title: 'Reset this feature’s position, size, rotation, flip and spacing' }, `${icons.reset}<span>Reset</span>`);
+    reset.addEventListener('click', () => this.adjust(this.target, 'reset'));
+    const random = h('button', { class: 'act-btn', type: 'button', 'data-action': 'feature-random', title: 'Pick a different design for this feature' }, `${icons.dice}<span>Random</span>`);
+    random.addEventListener('click', () => this.randomFeature(this.target));
+    top.append(seg, h('span', { class: 'dock-spacer' }), reset, random);
 
-    const tools = h('div', { class: 'dock-row dock-tools' });
-    const group = (label, ...kids) => { const g = h('div', { class: 'dock-group', role: 'group', 'aria-label': label }); g.append(...kids); return g; };
-    const size = h('input', { type: 'range', min: 0, max: 1000, step: 1, 'aria-label': 'Size', class: 'dock-range' });
-    size.addEventListener('input', () => {
-      const slot = this.target, v = sliderToScale(Number(size.value));
+    // Row 2 — D-pad (one controller piece, four buttons) · rotate left · rotate right · flip
+    const mid = h('div', { class: 'dock-row dock-mid' });
+    const dpad = h('div', { class: 'dpad', role: 'group', 'aria-label': 'Move' });
+    dpad.append(
+      btn('up', icons.up, 'Move up', { cls: 'd-up' }),
+      btn('left', icons.left, 'Move left', { cls: 'd-left' }),
+      h('span', { class: 'd-center', 'aria-hidden': 'true' }),
+      btn('right', icons.right, 'Move right', { cls: 'd-right' }),
+      btn('down', icons.down, 'Move down', { cls: 'd-down' })
+    );
+    const turn = h('div', { class: 'turn', role: 'group', 'aria-label': 'Rotate and flip' });
+    turn.append(
+      btn('ccw', icons.rotateCCW, 'Rotate left', { cls: 'big-btn' }),
+      btn('cw', icons.rotateCW, 'Rotate right', { cls: 'big-btn' }),
+      btn('flip', `${icons.flip}<span>Flip</span>`, 'Flip horizontally', { cls: 'big-btn big-text', repeat: false })
+    );
+    mid.append(dpad, turn);
+
+    // Rows 3–4 — sliders (one undo step per drag: releasing closes the step)
+    const endGesture = () => { this.store._coalesce = null; };
+    const sliderRow = (label, cls, attrs) => {
+      const row = h('label', { class: `dock-row dock-slider ${cls}` }, `<span class="dock-label">${label}</span>`);
+      const input = h('input', { type: 'range', class: 'dock-range', ...attrs });
+      input.addEventListener('change', endGesture);
+      row.appendChild(input);
+      return { row, input };
+    };
+    const scale = sliderRow('Scale', 'dock-scale', { min: 0, max: 1000, step: 1, 'aria-label': 'Scale' });
+    scale.input.addEventListener('input', () => {
+      const slot = this.target, v = sliderToScale(Number(scale.input.value));
       this.store.commit(d => { d.transforms[slot] = clampFeature(this.lib, d, slot, { ...d.transforms[slot], s: v }); }, { coalesce: `size-${slot}`, meta: { drag: true } });
     });
-    // one undo step per slider gesture: releasing the slider closes the step
-    const endGesture = () => { this.store._coalesce = null; };
-    size.addEventListener('change', endGesture);
-    tools.append(
-      group('Move', btn('left', icons.left, 'Move left'), btn('up', icons.up, 'Move up'), btn('down', icons.down, 'Move down'), btn('right', icons.right, 'Move right')),
-      group('Rotate', btn('ccw', icons.rotateCCW, 'Rotate counter-clockwise'), btn('cw', icons.rotateCW, 'Rotate clockwise')),
-      group('Size', btn('smaller', icons.smaller, 'Smaller'), size, btn('bigger', icons.bigger, 'Bigger'), h('output', { class: 'dock-out', 'data-out': 'size' }, '100%'))
-    );
-
-    const spacing = h('div', { class: 'dock-row dock-spacing' });
-    const sp = h('input', { type: 'range', min: -100, max: 100, step: 1, 'aria-label': 'Eye spacing', class: 'dock-range', list: 'mm-sp-ticks' });
-    sp.addEventListener('input', () => {
-      const v = Math.abs(Number(sp.value)) <= 3 ? 0 : Number(sp.value) / 100; // gentle snap to "as drawn"
+    const spacing = sliderRow('Spacing', 'dock-spacing', { min: -100, max: 100, step: 1, 'aria-label': 'Eye spacing', list: 'mm-sp-ticks' });
+    spacing.input.addEventListener('input', () => {
+      if (this.target !== 'eyes') return;
+      const v = Math.abs(Number(spacing.input.value)) <= 3 ? 0 : Number(spacing.input.value) / 100; // gentle snap to "as drawn"
       this.store.commit(d => { d.transforms.eyes.sp = v; }, { coalesce: 'eye-spacing', meta: { drag: true } });
     });
-    sp.addEventListener('change', endGesture);
-    spacing.append(
-      h('span', { class: 'dock-label' }, 'Eye spacing'),
-      btn('closer', icons.closer, 'Eyes closer together', { slot: 'eyes' }), sp, btn('wider', icons.wider, 'Eyes farther apart', { slot: 'eyes' }),
-      btn('spreset', icons.reset, 'Reset eye spacing', { slot: 'eyes', repeat: false }),
-      h('span', { class: 'dock-note', hidden: true }, 'These eyes are drawn as one piece, so their spacing can’t change.'),
-      h('datalist', { id: 'mm-sp-ticks' }, '<option value="0"></option>')
-    );
+    spacing.row.appendChild(h('datalist', { id: 'mm-sp-ticks' }, '<option value="0"></option>'));
 
-    dock.replaceChildren(head, tools, spacing);
-    dock.addEventListener('pointerenter', () => { this._dockActive = true; decorateFeatures(this.scene, this.ringSlot()); });
-    dock.addEventListener('pointerleave', () => { this._dockActive = dock.contains(document.activeElement); decorateFeatures(this.scene, this.ringSlot()); });
-    dock.addEventListener('focusin', () => { this._dockActive = true; decorateFeatures(this.scene, this.ringSlot()); });
-    dock.addEventListener('focusout', (e) => { if (!dock.contains(e.relatedTarget)) { this._dockActive = false; decorateFeatures(this.scene, this.ringSlot()); } });
+    dock.replaceChildren(top, mid, scale.row, spacing.row);
+    // the selection ring shows while the panel is in use
+    const ring = () => decorateFeatures(this.scene, this.ringSlot());
+    dock.addEventListener('pointerenter', () => { this._dockActive = true; ring(); });
+    dock.addEventListener('pointerleave', () => { this._dockActive = dock.contains(document.activeElement); ring(); });
+    dock.addEventListener('focusin', () => { this._dockActive = true; ring(); });
+    dock.addEventListener('focusout', (e) => { if (!dock.contains(e.relatedTarget)) { this._dockActive = false; ring(); } });
     this.updateDock();
   }
 
-  /** Reflect the current target + state in the command box. */
+  /** Reflect the current target + its own saved values in the panel (nothing is reset on switch). */
   updateDock() {
     const dock = this.el.dock;
     if (!dock?.firstChild) return;
@@ -453,22 +468,32 @@ export class App {
     dock.dataset.target = slot;
     dock.querySelectorAll('.seg-btn').forEach(b => b.setAttribute('aria-checked', b.dataset.target === slot));
     const isDefault = (x) => x.x === 0 && x.y === 0 && x.s === 1 && x.r === 0 && !x.f && !(x.sp || 0);
-    dock.querySelector('.dock-badge').hidden = isDefault(t);
     dock.querySelector('[data-adjust="reset"]').disabled = isDefault(t);
     dock.querySelector('[data-adjust="flip"]').setAttribute('aria-pressed', t.f);
-    const size = dock.querySelector('.dock-tools .dock-range');
-    if (document.activeElement !== size) size.value = scaleToSlider(t.s);
-    dock.querySelector('[data-out="size"]').textContent = `${Math.round(t.s * 100)}%`;
-    // eye spacing: only for eye designs whose two eyes are separate pieces of artwork
+    const scale = dock.querySelector('.dock-scale input');
+    if (document.activeElement !== scale) scale.value = scaleToSlider(t.s);
+    scale.setAttribute('aria-valuetext', `${Math.round(t.s * 100)}%`);
+    scale.title = `${slot === 'eyes' ? 'Eyes' : 'Mouth'} size: ${Math.round(t.s * 100)}%`;
+    // spacing: eyes only, and only for designs whose two eyes are separate pieces
     const split = eyeSplit(this.lib, this.lib.get('eyes', s.eyes));
+    const can = slot === 'eyes' && split.ok;
     const row = dock.querySelector('.dock-spacing');
-    const can = split.ok;
+    const sp = row.querySelector('input');
+    sp.disabled = !can;
     row.classList.toggle('is-disabled', !can);
-    row.querySelectorAll('button, input').forEach(el => { el.disabled = !can; });
-    row.querySelector('.dock-note').hidden = can || split.reason === 'loading';
-    const sp = row.querySelector('.dock-range');
+    row.title = slot !== 'eyes' ? 'Spacing adjusts the eyes — switch to Eyes'
+      : split.ok || split.reason === 'loading' ? 'Move the eyes closer together or farther apart'
+      : 'These eyes are drawn as one piece, so their spacing can’t change';
     if (document.activeElement !== sp) sp.value = Math.round((s.transforms.eyes.sp || 0) * 100);
-    if (can) row.querySelector('[data-adjust="spreset"]').disabled = !s.transforms.eyes.sp;
+  }
+
+  /** Panel "Random": a different design for the active feature only (its adjustments are kept). */
+  randomFeature(slot) {
+    const ids = this.lib.list(slot).filter(a => a.randomizable !== false).map(a => a.id);
+    const pool = ids.filter(id => id !== this.store.state[slot]);
+    if (!pool.length) return;
+    const id = pool[Math.floor(Math.random() * pool.length)];
+    this.store.commit(d => { d[slot] = id; });
   }
 
   /**
@@ -477,18 +502,34 @@ export class App {
    */
   bindRepeat(button, fn, repeat) {
     let timer = null, n = 0;
-    const stop = () => { clearTimeout(timer); timer = null; n = 0; };
+    const stop = () => {
+      const wasActive = timer !== null || button.classList.contains('is-pressed');
+      clearTimeout(timer); timer = null; n = 0;
+      button.classList.remove('is-pressed');
+      if (wasActive) this.store._coalesce = null; // a finished press/hold is one undo step
+      window.removeEventListener('pointerup', stop);
+      window.removeEventListener('pointercancel', stop);
+      window.removeEventListener('blur', stop);
+      document.removeEventListener('visibilitychange', stop);
+    };
     const tick = () => { fn(++n); timer = setTimeout(tick, Math.max(25, 90 - n * 4)); };
     button.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || button.disabled) return;
-      e.preventDefault();
+      e.preventDefault(); // no text selection / focus stealing while holding
+      button.classList.add('is-pressed');
+      // release anywhere (or leaving the tab) stops at once, even if the pointer slid off the button
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+      window.addEventListener('blur', stop);
+      document.addEventListener('visibilitychange', stop);
       fn(0);
       if (repeat) timer = setTimeout(tick, 350);
     });
-    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(ev => button.addEventListener(ev, stop));
+    ['pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture'].forEach(ev => button.addEventListener(ev, stop));
     button.addEventListener('click', (e) => { if (e.detail === 0) fn(0); }); // keyboard activation
     button.addEventListener('contextmenu', e => e.preventDefault());
   }
+
 
   /** n = how long the button has been held (repeat count): steps grow up to 4× while holding. */
   adjust(slot, action, n = 0) {
@@ -507,14 +548,11 @@ export class App {
         case 'ccw': t.r = wrapDeg(t.r - ROTATE_STEP); break;
         case 'flip': t.f = !t.f; break;
         case 'reset': t = identityTransform(); break;
-        case 'closer': t.sp = Math.max(-1, (t.sp || 0) - 0.05 * boost); break;
-        case 'wider': t.sp = Math.min(1, (t.sp || 0) + 0.05 * boost); break;
-        case 'spreset': t.sp = 0; break;
       }
       t = clampFeature(this.lib, d, slot, t); // free placement; centre stays inside the square
       for (const k of ['x', 'y', 's', 'r', 'sp']) t[k] = Math.round((t[k] || 0) * 1000) / 1000;
       d.transforms[slot] = t;
-    }, { coalesce: ['flip', 'reset', 'spreset'].includes(action) ? null : `adjust-${slot}-${action}`, meta: { drag: true } });
+    }, { coalesce: ['flip', 'reset'].includes(action) ? null : `adjust-${slot}-${action}`, meta: { drag: true } });
   }
 
   buildFinish() {
@@ -564,6 +602,7 @@ export class App {
   }
 
   choose(slot, id) {
+    if (FEATURES.includes(slot)) this.setTarget(slot); // picking eyes/mouth from the library points the panel at it
     this.store.commit(d => {
       if (slot === 'color') d.color = id;
       else if (slot === 'number') d.number = Number(id);

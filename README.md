@@ -1,4 +1,4 @@
-# MushMash Character Creator: V3
+# MushMash Character Creator: V4
 
 Build, name and export your own **Shroomie** with the official MushMash artwork.
 
@@ -12,7 +12,7 @@ Build, name and export your own **Shroomie** with the official MushMash artwork.
 * **Desktop-first:** built and tested for desktop browsers. Mobile work is paused (the responsive code is kept for later).
 * **Light:** eyes and mouths download only when picked, then stay cached.
 
-> Earlier versions: V1 (placeholder art) is commit `a94f599`, V2 (official art) is commit `04ce488`, V2.1 is branch `v2.1`.
+> Earlier versions: V1 (placeholder art) is commit `a94f599`, V2 (official art) is commit `04ce488`; V2.1 and V3 are branches `v2.1` and `v3`.
 
 ---
 
@@ -54,7 +54,7 @@ The project root is the site, and every path is relative, so it works from a sub
 | | |
 |---|---|
 | **Categories** | Color → Head → Body → Eyes → Mouth → Number → Zodiac, then the **Name** finishing step |
-| **Command box** (under the artwork) | Choose **Eyes** or **Mouth**, then move, size (buttons speed up when held, or the slider), rotate, flip, reset. **Eye spacing** slider for the eyes. You can also drag a feature on the artwork (the box switches to it) or use arrows, `+`/`-` and `[`/`]` |
+| **Transformation panel** (under the artwork, controller-style) | **Eyes \| Mouth** chooses what you're editing (picking an eye or mouth in the library switches it too). **Reset** clears that feature's adjustments; **Random** gives it a different design. **D-pad** moves it (hold to keep moving); **↺ ↻** rotate; **Flip** mirrors. **Scale** and **Spacing** sliders (spacing is for eyes). Each press, hold or slider drag is one undo step. You can also drag a feature on the artwork, or use arrows, `+`/`-` and `[`/`]` |
 | **Lock** | Locked categories are kept when you Randomize |
 | **Randomize** | Draws from the full library at default positions. Never changes the name |
 | **Undo / Redo / Reset** | Everything is undoable. Reset asks first |
@@ -81,7 +81,7 @@ assets/          PRODUCTION: optimised SVGs, manifest.json, palette.json
 source-assets/   ORIGINALS from Illustrator (kept separate; not deployed)
 scripts/         import-assets.mjs · check-assets.mjs · build.mjs · serve.mjs
 docs/            ASSET_GUIDE.md (how to prepare/add art) · ASSET_REPORT.md (sizes) · prompts/ (update briefs)
-tests/e2e.mjs    automated QA checklist (35 desktop checks; 4 mobile checks paused, run with --mobile)
+tests/e2e.mjs    automated QA checklist (40 desktop checks; 4 mobile checks paused, run with --mobile)
 ```
 
 ### What you can change without touching code
@@ -105,6 +105,7 @@ See [`docs/ASSET_GUIDE.md`](docs/ASSET_GUIDE.md) for details.
 
 ## Known limitations (V3)
 
+* **Smaller artwork on short laptop screens.** The controller panel is taller than V3's, so at 1280 × 720 the artwork is about 352 px (about 530 px at 1440 × 900, larger on bigger screens).
 * **Desktop first.** On phones the page scrolls (artwork, command box, then the parts), with the action bar pinned to the bottom. Mobile polish is still paused.
 * **Cross-browser testing.** The automated suite ran in Chromium here; this environment could not download Firefox or WebKit. Run `npm test -- --browser firefox` and `npm test -- --browser webkit` on your computer, and try real Safari and iPhone/Android exports.
 * **Eye spacing** is unavailable for 13 eye designs whose eyes are drawn as one connected piece: 3, 27, 32, 34, 45, 46, 47, 50, 55, 58, 60, 61 and 63. See the asset guide.
